@@ -24,6 +24,18 @@ public final class BrigadierCommandPacketCodec {
         if (DEBUG) System.err.println("[ViaProxy-CommandAPI][DEBUG] " + message);
     }
 
+    private static String hex(byte[] bytes) {
+        if (bytes == null) return "null";
+        StringBuilder result = new StringBuilder(Math.min(bytes.length, 256) * 3);
+        int length = Math.min(bytes.length, 256);
+        for (int i = 0; i < length; i++) {
+            if (i > 0) result.append(' ');
+            result.append(String.format("%02x", bytes[i] & 0xff));
+        }
+        if (bytes.length > length) result.append(" ... (").append(bytes.length).append(" bytes total)");
+        return result.toString();
+    }
+
     private BrigadierCommandPacketCodec() {
     }
 
@@ -40,6 +52,7 @@ public final class BrigadierCommandPacketCodec {
 
             List<BrigadierNode> nodes = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
+                int nodeStart = in.position();
                 int flags = in.readUnsignedByte();
                 if ((flags & ~0x1f) != 0) return Optional.empty();
                 int nodeType = flags & 0x03;
@@ -58,12 +71,15 @@ public final class BrigadierCommandPacketCodec {
                 byte[] properties = new byte[0];
                 String suggestions = null;
                 if (nodeType == 2) {
+                    int parserOffset = in.position();
                     parser = in.readString();
                     properties = readParserProperties(in, parser, protocolVersion);
                     if (properties == null) {
                         debug("Backend command tree decode failed: unsupported parser=\"" + parser
-                                + "\", nodeIndex=" + i + ", protocol=" + protocolVersion
-                                + ", payloadBytes=" + payload.length);
+                                + "\", nodeIndex=" + i + ", nodeStart=" + nodeStart
+                                + ", parserOffset=" + parserOffset + ", parserLength=" + parser.length()
+                                + ", protocol=" + protocolVersion + ", payloadBytes=" + payload.length
+                                + ", payloadHex=" + hex(payload));
                         return Optional.empty();
                     }
                     if ((flags & 0x10) != 0) suggestions = in.readString();
