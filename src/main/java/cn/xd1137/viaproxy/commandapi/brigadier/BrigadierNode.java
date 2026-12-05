@@ -20,10 +20,17 @@ public final class BrigadierNode {
     private final byte[] parserProperties;
     private final String suggestionProvider;
     private final boolean executable;
+    private final boolean restricted;
 
     public BrigadierNode(Kind kind, String name, List<Integer> children, Integer redirect,
                          String parser, byte[] parserProperties,
                          String suggestionProvider, boolean executable) {
+        this(kind, name, children, redirect, parser, parserProperties, suggestionProvider, executable, false);
+    }
+
+    public BrigadierNode(Kind kind, String name, List<Integer> children, Integer redirect,
+                         String parser, byte[] parserProperties,
+                         String suggestionProvider, boolean executable, boolean restricted) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.name = name;
         this.children = List.copyOf(Objects.requireNonNull(children, "children"));
@@ -32,6 +39,7 @@ public final class BrigadierNode {
         this.parserProperties = parserProperties == null ? new byte[0] : parserProperties.clone();
         this.suggestionProvider = suggestionProvider;
         this.executable = executable;
+        this.restricted = restricted;
 
         if (kind == Kind.ROOT && name != null) {
             throw new IllegalArgumentException("Root nodes cannot have a name");
@@ -56,16 +64,17 @@ public final class BrigadierNode {
     public byte[] parserProperties() { return parserProperties.clone(); }
     public String suggestionProvider() { return suggestionProvider; }
     public boolean executable() { return executable; }
+    public boolean restricted() { return restricted; }
 
     BrigadierNode remap(int offset) {
         List<Integer> remappedChildren = children.stream().map(index -> index + offset).toList();
         Integer remappedRedirect = redirect == null ? null : redirect + offset;
         return new BrigadierNode(kind, name, remappedChildren, remappedRedirect,
-                parser, parserProperties, suggestionProvider, executable);
+                parser, parserProperties, suggestionProvider, executable, restricted);
     }
 
     BrigadierNode withChildren(List<Integer> newChildren) {
         return new BrigadierNode(kind, name, newChildren, redirect, parser,
-                parserProperties, suggestionProvider, executable);
+                parserProperties, suggestionProvider, executable, restricted);
     }
 }
