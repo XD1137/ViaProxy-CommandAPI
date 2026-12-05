@@ -17,7 +17,6 @@ repositories {
 
 dependencies {
     compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
-    compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
 }
