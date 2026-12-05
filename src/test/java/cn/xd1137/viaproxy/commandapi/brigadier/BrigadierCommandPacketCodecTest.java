@@ -114,6 +114,34 @@ class BrigadierCommandPacketCodecTest {
                 .nodes().get(1).restricted());
     }
 
+
+    @Test
+    void decodesProtocol777MessageParserId20() {
+        byte[] payload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .nodeWithParserId(2, new int[0], null, "action", 20)
+                .varInt(0)
+                .bytes();
+
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 777).orElseThrow();
+
+        assertEquals("action", decoded.nodes().get(1).name());
+        assertEquals("minecraft:message", decoded.nodes().get(1).parser());
+        assertArrayEquals(payload, BrigadierCommandPacketCodec.encode(decoded, 777));
+    }
+
+    @Test
+    void refusesUnverifiedProtocol777ParserIdsWhenEncodingPluginArguments() {
+        CommandSpec command = CommandSpec.command("music")
+                .argument("track", ArgumentKind.STRING, track -> track.executes(context -> { }))
+                .build();
+        BrigadierCommandTree pluginTree = BrigadierCommandTreeFactory.create(command, 765);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> BrigadierCommandPacketCodec.encode(pluginTree, 777));
+    }
+
     @Test
     void rejectsInvalidNodeMetadata() {
         byte[] reservedFlags = new PayloadWriter()
@@ -222,6 +250,17 @@ class BrigadierCommandPacketCodecTest {
                 string(parser);
                 if (properties != null) out.writeBytes(properties);
             }
+            return this;
+        }
+
+        PayloadWriter nodeWithParserId(int flags, int[] children, Integer redirect,
+                                       String name, int parserId) {
+            out.write(flags);
+            varInt(children.length);
+            for (int child : children) varInt(child);
+            if (redirect != null) varInt(redirect);
+            if (name != null) string(name);
+            varInt(parserId);
             return this;
         }
 

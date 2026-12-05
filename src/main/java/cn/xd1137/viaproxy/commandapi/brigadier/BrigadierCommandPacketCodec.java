@@ -142,7 +142,7 @@ public final class BrigadierCommandPacketCodec {
                     int parserId = -1;
                     if (protocolVersion >= NUMERIC_PARSER_ID_PROTOCOL) {
                         parserId = in.readVarInt();
-                        parser = parserIdentifier(parserId);
+                        parser = parserIdentifier(parserId, protocolVersion);
                     } else {
                         parser = in.readString();
                     }
@@ -250,7 +250,7 @@ public final class BrigadierCommandPacketCodec {
                     throw new IllegalArgumentException("Unsupported Brigadier parser: " + node.parser());
                 }
                 if (protocolVersion >= NUMERIC_PARSER_ID_PROTOCOL) {
-                    int parserId = parserId(node.parser());
+                    int parserId = parserId(node.parser(), protocolVersion);
                     if (parserId < 0) {
                         throw new IllegalArgumentException("Unsupported Brigadier parser for protocol "
                                 + protocolVersion + ": " + node.parser());
@@ -307,7 +307,16 @@ public final class BrigadierCommandPacketCodec {
      * protocol range. Unknown IDs are rejected because parser properties
      * are not length-prefixed.
      */
-    private static String parserIdentifier(int id) {
+    private static String parserIdentifier(int id, int protocolVersion) {
+        // Protocol 777 (Java 26.3) has its own command_argument_type registry.
+        // This is not a continuation of the 26.1 (protocol 775) ID table.
+        // Confirmed by the 26.3 registry dump: minecraft:message = 20.
+        if (protocolVersion >= 777) {
+            return switch (id) {
+                case 20 -> "minecraft:message";
+                default -> null;
+            };
+        }
         return switch (id) {
             case 0 -> "brigadier:bool";
             case 1 -> "brigadier:float";
@@ -322,7 +331,16 @@ public final class BrigadierCommandPacketCodec {
         };
     }
 
-    private static int parserId(String parser) {
+    private static int parserId(String parser, int protocolVersion) {
+        if (protocolVersion >= 777) {
+            return switch (parser) {
+                // Only ID 20 has been confirmed in the protocol 777 registry.
+                // Do not reuse the 1.19-26.1 IDs: an incorrect ID corrupts the
+                // merged command tree, and unknown layouts must fail closed.
+                case "minecraft:message" -> 20;
+                default -> -1;
+            };
+        }
         return switch (parser) {
             case "brigadier:bool" -> 0;
             case "brigadier:float" -> 1;
