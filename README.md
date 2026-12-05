@@ -75,12 +75,11 @@ The runtime packet bridge dispatches registered plugin commands from client comm
 
 ```java
 CommandAPI api = CommandAPI.get();
-CommandDispatcher dispatcher = new CommandDispatcher(
-    api.commands(),
+api.setPermissionProvider(
     (session, permission) -> permissionService.hasPermission(session, permission)
 );
 
-CommandDispatchResult result = dispatcher.dispatch(session, "/music play demo");
+CommandDispatchResult result = api.dispatcher().dispatch(session, "/music play demo");
 ```
 
 The dispatcher supports nested literals, WORD/STRING/INTEGER/DECIMAL/GREEDY_STRING arguments, quoted input, permission checks, executor error isolation, and context-aware completion resolution. The runtime bridge intercepts registered roots in legacy chat-command packets and modern command packets, dispatches them, and consumes only plugin-owned commands; unknown commands continue to the backend. Plugin-root tab-completion requests are answered locally using literal children and dynamic `SuggestionProvider` callbacks. Configure permission checks with `CommandAPI.get().setPermissionProvider((session, permission) -> ...)`; permissions are denied by default when no resolver is configured.
