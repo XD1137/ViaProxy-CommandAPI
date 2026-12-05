@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+}
+
+group = 'cn.xd1137.viaproxy'
+version = '0.1.0-SNAPSHOT'
+
+base {
+    archivesName = 'ViaProxy-CommandAPI'
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.viaversion.com' }
+    maven { url = 'https://maven.lenni0451.net/everything' }
+}
+
+dependencies {
+    compileOnly('net.raphimc:ViaProxy:3.4.14') { transitive = false }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    manifest {
+        attributes(
+            'Implementation-Title': 'ViaProxy-CommandAPI',
+            'Implementation-Version': project.version
+        )
+    }
+}
