@@ -73,6 +73,23 @@ public final class BrigadierCommandPacketCodec {
         }
     }
 
+    /**
+     * Decodes, merges, and re-encodes a backend payload. Empty means the caller
+     * must forward the original payload unchanged.
+     */
+    public static Optional<byte[]> merge(byte[] backendPayload,
+                                         List<BrigadierCommandTree> pluginTrees,
+                                         int protocolVersion) {
+        Optional<BrigadierCommandTree> backend = decode(backendPayload, protocolVersion);
+        if (backend.isEmpty()) return Optional.empty();
+        try {
+            BrigadierCommandTree merged = BrigadierTreeMerger.merge(backend.get(), pluginTrees);
+            return Optional.of(encode(merged, protocolVersion));
+        } catch (IllegalArgumentException exception) {
+            return Optional.empty();
+        }
+    }
+
     public static byte[] encode(BrigadierCommandTree tree, int protocolVersion) {
         if (tree == null) throw new IllegalArgumentException("tree cannot be null");
         if (protocolVersion < BrigadierCommandTreeFactory.MIN_PROTOCOL_VERSION) throw new IllegalArgumentException("Unsupported protocol version: " + protocolVersion);
