@@ -1,0 +1,106 @@
+package cn.xd1137.viaproxy.commandapi.brigadier;
+
+import cn.xd1137.viaproxy.commandapi.ArgumentKind;
+import cn.xd1137.viaproxy.commandapi.CommandSpec;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class BrigadierCommandPacketCodecTest {
+    @Test
+    void roundTripsFactoryGeneratedTree() {
+        CommandSpec command = CommandSpec.command("music")
+                .argument("track", ArgumentKind.STRING, track -> track.executes(context -> { }))
+                .build();
+        BrigadierCommandTree original = BrigadierCommandTreeFactory.create(command, 765);
+
+        byte[] encoded = BrigadierCommandPacketCodec.encode(original);
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded).orElseThrow();
+
+        assertEquals(original.nodes().size(), decoded.nodes().size());
+        assertEquals(original.root().children(), decoded.root().children());
+        assertEquals("music", decoded.nodes().get(1).name());
+        assertEquals("track", decoded.nodes().get(2).name());
+        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
+        assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
+        assertTrue(decoded.nodes().get(2).executable());
+        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded));
+    }
+
+    @Test
+    void unsupportedParserReturnsEmptyInsteadOfGuessingPropertyLength() {
+        byte[] payload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .node(2, new int[0], null, "value", "minecraft:unknown_parser", null)
+                .varInt(0)
+                .bytes();
+
+        assertTrue(BrigadierCommandPacketCodec.decode(payload).isEmpty());
+    }
+
+    @Test
+    void malformedAndTrailingPayloadsAreRejected() {
+        assertTrue(BrigadierCommandPacketCodec.decode(new byte[]{(byte) 0x80}).isEmpty());
+
+        BrigadierCommandTree tree = BrigadierCommandTreeFactory.create(
+                CommandSpec.command("hello").build(), 765);
+        byte[] encoded = BrigadierCommandPacketCodec.encode(tree);
+        byte[] withTrailingByte = java.util.Arrays.copyOf(encoded, encoded.length + 1);
+        assertTrue(BrigadierCommandPacketCodec.decode(withTrailingByte).isEmpty());
+    }
+
+    @Test
+    void preservesBackendParserPropertiesForSupportedNumericParser() {
+        byte[] payload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .node(2, new int[0], null, "count", "brigadier:integer", new byte[]{3, 1, 0, 0, 0, 10, 0, 0, 0})
+                .varInt(0)
+                .bytes();
+
+        BrigadierNode argument = BrigadierCommandPacketCodec.decode(payload).orElseThrow().nodes().get(1);
+        assertArrayEquals(new byte[]{3, 1, 0, 0, 0, 10, 0, 0, 0}, argument.parserProperties());
+    }
+
+    private static final class PayloadWriter {
+        private final ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+        PayloadWriter varInt(int value) {
+            do {
+                int part = value & 0x7f;
+                value >>>= 7;
+                if (value != 0) part |= 0x80;
+                out.write(part);
+            } while (value != 0);
+            return this;
+        }
+
+        PayloadWriter string(String value) {
+            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+            varInt(bytes.length);
+            out.writeBytes(bytes);
+            return this;
+        }
+
+        PayloadWriter node(int flags, int[] children, Integer redirect, String name,
+                           String parser, byte[] properties) {
+            out.write(flags);
+            varInt(children.length);
+            for (int child : children) varInt(child);
+            if (redirect != null) varInt(redirect);
+            if (name != null) string(name);
+            if (parser != null) {
+                string(parser);
+                if (properties != null) out.writeBytes(properties);
+            }
+            return this;
+        }
+
+        byte[] bytes() { return out.toByteArray(); }
+    }
+}
