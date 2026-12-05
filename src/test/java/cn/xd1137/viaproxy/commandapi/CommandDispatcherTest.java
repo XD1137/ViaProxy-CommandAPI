@@ -56,6 +56,32 @@ class CommandDispatcherTest {
     }
 
     @Test
+    void suggestsRootLiteralAndDynamicArgumentValues() {
+        registry.register("MusicPlay", CommandSpec.command("music")
+                .literal("play", play -> play
+                        .argument("song", ArgumentKind.WORD, song -> song
+                                .suggests(context -> List.of("demo", "theme"))))
+                .build());
+        CommandDispatcher dispatcher = new CommandDispatcher(registry, (session, permission) -> true);
+
+        assertEquals(List.of("music"), dispatcher.suggest(player, "/mu"));
+        assertEquals(List.of("play"), dispatcher.suggest(player, "/music p"));
+        assertEquals(List.of("demo", "theme"), dispatcher.suggest(player, "/music play d")
+                .stream().filter(value -> value.startsWith("d")).toList());
+    }
+
+    @Test
+    void hidesSuggestionsWhenPermissionIsDenied() {
+        registry.register("Restricted", CommandSpec.command("secret")
+                .requires("secret.use")
+                .literal("open", null)
+                .build());
+        CommandDispatcher dispatcher = new CommandDispatcher(registry, (session, permission) -> false);
+        assertTrue(dispatcher.suggest(player, "/sec").isEmpty());
+        assertTrue(dispatcher.suggest(player, "/secret ").isEmpty());
+    }
+
+    @Test
     void reportsUnknownAndIncompleteCommands() {
         CommandDispatcher dispatcher = new CommandDispatcher(registry, (session, permission) -> true);
         assertEquals(CommandDispatchResult.INCOMPLETE, dispatcher.dispatch(player, ""));
