@@ -177,7 +177,7 @@ final class CommandTreePacketHandler extends PacketHandler {
         UUID playerId = this.proxyConnection.getGameProfile().getId();
         String username = this.proxyConnection.getGameProfile().getName();
         if (username == null || username.isBlank()) return null;
-        return CommandAPI.get().sessions().find(playerId).orElseGet(() =>
+        return CommandAPI.get().sessions().find(playerId).orElseGet(() ->
                 new CommandSession(
                         playerId,
                         username,
