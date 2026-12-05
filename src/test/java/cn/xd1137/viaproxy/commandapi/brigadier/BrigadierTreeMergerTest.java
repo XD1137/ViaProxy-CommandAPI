@@ -12,9 +12,9 @@ class BrigadierTreeMergerTest {
                 null, null, null, null, false);
     }
 
-    private static BrigadierNode literal(String name, List<Integer> children, boolean executable) {
+    private static BrigadierNode literal(String name, List<Integer> children, Integer redirect, boolean executable) {
         return new BrigadierNode(BrigadierNode.Kind.LITERAL, name, children,
-                null, null, null, null, executable);
+                redirect, null, null, null, executable);
     }
 
     private static BrigadierCommandTree tree(BrigadierNode... nodes) {
@@ -25,11 +25,11 @@ class BrigadierTreeMergerTest {
     void appendsPluginNodesAndPreservesBackendNodes() {
         BrigadierCommandTree backend = tree(
                 root(List.of(1)),
-                literal("ban", List.of(), true)
+                literal("ban", List.of(), null, true)
         );
         BrigadierCommandTree plugin = tree(
                 root(List.of(1)),
-                literal("music", List.of(2), false),
+                literal("music", List.of(2), null, false),
                 new BrigadierNode(BrigadierNode.Kind.ARGUMENT, "track", List.of(),
                         null, "brigadier:string", new byte[]{2}, "minecraft:ask_server", true)
         );
@@ -41,7 +41,6 @@ class BrigadierTreeMergerTest {
         assertEquals("music", merged.nodes().get(3).name());
         assertEquals(List.of(4), merged.nodes().get(3).children());
         assertEquals("track", merged.nodes().get(4).name());
-        assertEquals(3, merged.nodes().get(4).redirect() == null ? 3 : -1);
         assertArrayEquals(new byte[]{2}, merged.nodes().get(4).parserProperties());
     }
 
@@ -50,16 +49,20 @@ class BrigadierTreeMergerTest {
         BrigadierCommandTree backend = tree(root(List.of()));
         BrigadierCommandTree plugin = tree(
                 root(List.of(1)),
-                literal("alias", List.of(), false)
+                literal("alias", List.of(), 2, false),
+                literal("target", List.of(), null, true)
         );
+
         BrigadierCommandTree merged = BrigadierTreeMerger.merge(backend, List.of(plugin));
-        assertEquals(1, merged.root().children().get(0));
+        assertEquals(2, merged.root().children().get(0));
+        assertEquals(3, merged.nodes().get(2).redirect());
+        assertEquals("target", merged.nodes().get(3).name());
     }
 
     @Test
     void rejectsDuplicateRootNamesInsteadOfOverwritingBackendCommands() {
-        BrigadierCommandTree backend = tree(root(List.of(1)), literal("help", List.of(), true));
-        BrigadierCommandTree plugin = tree(root(List.of(1)), literal("help", List.of(), true));
+        BrigadierCommandTree backend = tree(root(List.of(1)), literal("help", List.of(), null, true));
+        BrigadierCommandTree plugin = tree(root(List.of(1)), literal("help", List.of(), null, true));
 
         assertThrows(IllegalArgumentException.class,
                 () -> BrigadierTreeMerger.merge(backend, List.of(plugin)));
@@ -68,6 +71,6 @@ class BrigadierTreeMergerTest {
     @Test
     void rejectsInvalidNodeReferences() {
         assertThrows(IllegalArgumentException.class,
-                () -> tree(root(List.of(2)), literal("broken", List.of(), true)));
+                () -> tree(root(List.of(2)), literal("broken", List.of(), null, true)));
     }
 }
