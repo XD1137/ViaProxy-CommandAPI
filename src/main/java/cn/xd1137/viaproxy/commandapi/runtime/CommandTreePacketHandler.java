@@ -69,13 +69,13 @@ final class CommandTreePacketHandler extends PacketHandler {
             debug("Permission-visible plugin command trees=" + pluginTrees.size()
                     + ", sessionPresent=" + (playerSession != null));
             if (pluginTrees.isEmpty()) return true;
+            int originalPayloadBytes = unknownPacket.data == null ? -1 : unknownPacket.data.length;
             var merged = cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandPacketCodec
                     .merge(unknownPacket.data, pluginTrees, protocolVersion);
             if (merged.isPresent()) {
                 unknownPacket.data = merged.get();
                 debug("Declare Commands merged successfully: originalBytes="
-                        + (unknownPacket.data == null ? -1 : unknownPacket.data.length)
-                        + ", mergedBytes=" + merged.get().length);
+                        + originalPayloadBytes + ", mergedBytes=" + merged.get().length);
             } else {
                 debug("Declare Commands merge skipped; original backend packet will be preserved.");
             }
