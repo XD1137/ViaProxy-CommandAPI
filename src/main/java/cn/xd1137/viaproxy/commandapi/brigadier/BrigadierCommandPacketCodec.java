@@ -18,6 +18,11 @@ import java.util.Optional;
 public final class BrigadierCommandPacketCodec {
     private static final int MAX_NODES = 32_767;
     private static final int MAX_STRING_BYTES = 32_767;
+    private static final boolean DEBUG = Boolean.getBoolean("viaproxy.commandapi.debug");
+
+    private static void debug(String message) {
+        if (DEBUG) System.err.println("[ViaProxy-CommandAPI][DEBUG] " + message);
+    }
 
     private BrigadierCommandPacketCodec() {
     }
@@ -27,7 +32,11 @@ public final class BrigadierCommandPacketCodec {
         try {
             Reader in = new Reader(payload);
             int count = in.readVarInt();
-            if (count < 1 || count > MAX_NODES) return Optional.empty();
+            if (count < 1 || count > MAX_NODES) {
+                debug("Backend command tree decode failed: invalid node count=" + count
+                        + ", payloadBytes=" + payload.length + ", protocol=" + protocolVersion);
+                return Optional.empty();
+            }
 
             List<BrigadierNode> nodes = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
@@ -51,7 +60,12 @@ public final class BrigadierCommandPacketCodec {
                 if (nodeType == 2) {
                     parser = in.readString();
                     properties = readParserProperties(in, parser, protocolVersion);
-                    if (properties == null) return Optional.empty();
+                    if (properties == null) {
+                        debug("Backend command tree decode failed: unsupported parser=\"" + parser
+                                + "\", nodeIndex=" + i + ", protocol=" + protocolVersion
+                                + ", payloadBytes=" + payload.length);
+                        return Optional.empty();
+                    }
                     if ((flags & 0x10) != 0) suggestions = in.readString();
                 }
 
@@ -66,9 +80,17 @@ public final class BrigadierCommandPacketCodec {
             }
 
             int rootIndex = in.readVarInt();
-            if (rootIndex != 0 || in.remaining() != 0) return Optional.empty();
+            if (rootIndex != 0 || in.remaining() != 0) {
+                debug("Backend command tree decode failed: rootIndex=" + rootIndex
+                        + ", trailingBytes=" + in.remaining() + ", nodes=" + count
+                        + ", protocol=" + protocolVersion);
+                return Optional.empty();
+            }
             return Optional.of(new BrigadierCommandTree(nodes));
         } catch (RuntimeException exception) {
+            debug("Backend command tree decode failed: " + exception.getClass().getSimpleName()
+                    + ": " + exception.getMessage() + ", protocol=" + protocolVersion
+                    + ", payloadBytes=" + (payload == null ? -1 : payload.length));
             return Optional.empty();
         }
     }
@@ -84,8 +106,13 @@ public final class BrigadierCommandPacketCodec {
         if (backend.isEmpty()) return Optional.empty();
         try {
             BrigadierCommandTree merged = BrigadierTreeMerger.merge(backend.get(), pluginTrees);
-            return Optional.of(encode(merged, protocolVersion));
+            byte[] encoded = encode(merged, protocolVersion);
+            debug("Command tree codec merge complete: backendNodes=" + backend.get().nodes().size()
+                    + ", pluginTrees=" + pluginTrees.size() + ", mergedNodes=" + merged.nodes().size()
+                    + ", outputBytes=" + encoded.length);
+            return Optional.of(encoded);
         } catch (IllegalArgumentException exception) {
+            debug("Command tree merge/encode failed: " + exception.getMessage());
             return Optional.empty();
         }
     }

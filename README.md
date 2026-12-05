@@ -84,6 +84,18 @@ CommandDispatchResult result = api.dispatcher().dispatch(session, "/music play d
 
 The dispatcher supports nested literals, WORD/STRING/INTEGER/DECIMAL/GREEDY_STRING arguments, quoted input, permission checks, executor error isolation, and context-aware completion resolution. The runtime bridge intercepts registered roots in legacy chat-command packets and modern command packets, dispatches them, and consumes only plugin-owned commands; unknown commands continue to the backend. Plugin-root tab-completion requests are answered locally using literal children and dynamic `SuggestionProvider` callbacks. Configure permission checks with `CommandAPI.get().setPermissionProvider((session, permission) -> ...)`; permissions are denied by default when no resolver is configured.
 
+## Runtime diagnostics
+
+Command packet diagnostics are opt-in. Start ViaProxy with this JVM system property:
+
+```text
+-Dviaproxy.commandapi.debug=true
+```
+
+The `[ViaProxy-CommandAPI][DEBUG]` entries report when the backend Declare Commands packet is seen, the protocol and payload size, registered and permission-visible command roots, codec/merge outcomes, and command dispatch results. Unsupported parser diagnostics include the parser identifier and node index. Command argument text is deliberately not logged, so authentication arguments and other command parameters are not written to the log.
+
+Disable diagnostics by removing the JVM property. No command behavior is changed by enabling this flag.
+
 ## Build
 
 Requires JDK 17.
