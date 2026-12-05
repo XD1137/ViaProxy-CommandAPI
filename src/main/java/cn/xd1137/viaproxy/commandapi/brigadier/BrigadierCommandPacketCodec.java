@@ -18,6 +18,8 @@ import java.util.Optional;
 public final class BrigadierCommandPacketCodec {
     private static final int MAX_NODES = 32_767;
     private static final int MAX_STRING_BYTES = 32_767;
+    /** Protocol 759 is Java 1.19, where command argument parsers became registry VarInts. */
+    private static final int NUMERIC_PARSER_ID_PROTOCOL = 759;
     private static final boolean DEBUG = Boolean.getBoolean("viaproxy.commandapi.debug");
 
     private static void debug(String message) {
@@ -72,14 +74,26 @@ public final class BrigadierCommandPacketCodec {
                 String suggestions = null;
                 if (nodeType == 2) {
                     int parserOffset = in.position();
-                    parser = in.readString();
+                    int parserId = -1;
+                    if (protocolVersion >= NUMERIC_PARSER_ID_PROTOCOL) {
+                        parserId = in.readVarInt();
+                        parser = parserIdentifier(parserId);
+                    } else {
+                        parser = in.readString();
+                    }
+                    if (parser == null) {
+                        debug("Backend command tree decode failed: unsupported parserId=" + parserId
+                                + ", nodeIndex=" + i + ", nodeStart=" + nodeStart
+                                + ", parserOffset=" + parserOffset + ", protocol=" + protocolVersion
+                                + ", payloadBytes=" + payload.length + ", payloadHex=" + hex(payload));
+                        return Optional.empty();
+                    }
                     properties = readParserProperties(in, parser, protocolVersion);
                     if (properties == null) {
                         debug("Backend command tree decode failed: unsupported parser=\"" + parser
-                                + "\", nodeIndex=" + i + ", nodeStart=" + nodeStart
-                                + ", parserOffset=" + parserOffset + ", parserLength=" + parser.length()
-                                + ", protocol=" + protocolVersion + ", payloadBytes=" + payload.length
-                                + ", payloadHex=" + hex(payload));
+                                + "\", parserId=" + parserId + ", nodeIndex=" + i + ", nodeStart=" + nodeStart
+                                + ", parserOffset=" + parserOffset + ", protocol=" + protocolVersion
+                                + ", payloadBytes=" + payload.length + ", payloadHex=" + hex(payload));
                         return Optional.empty();
                     }
                     if ((flags & 0x10) != 0) suggestions = in.readString();
@@ -157,7 +171,16 @@ public final class BrigadierCommandPacketCodec {
                 if (!isSupportedParser(node.parser(), protocolVersion)) {
                     throw new IllegalArgumentException("Unsupported Brigadier parser: " + node.parser());
                 }
-                out.writeString(node.parser());
+                if (protocolVersion >= NUMERIC_PARSER_ID_PROTOCOL) {
+                    int parserId = parserId(node.parser());
+                    if (parserId < 0) {
+                        throw new IllegalArgumentException("Unsupported Brigadier parser for protocol "
+                                + protocolVersion + ": " + node.parser());
+                    }
+                    out.writeVarInt(parserId);
+                } else {
+                    out.writeString(node.parser());
+                }
                 out.writeBytes(node.parserProperties());
                 if (node.suggestionProvider() != null) out.writeString(node.suggestionProvider());
             }
@@ -166,6 +189,41 @@ public final class BrigadierCommandPacketCodec {
         byte[] encoded = out.toByteArray();
         if (decode(encoded, protocolVersion).isEmpty()) throw new IllegalArgumentException("Invalid or unsupported parser properties");
         return encoded;
+    }
+
+    /**
+     * The first nine parser IDs are stable across the supported post-1.19
+     * protocol range. Unknown IDs are rejected because parser properties
+     * are not length-prefixed.
+     */
+    private static String parserIdentifier(int id) {
+        return switch (id) {
+            case 0 -> "brigadier:bool";
+            case 1 -> "brigadier:float";
+            case 2 -> "brigadier:double";
+            case 3 -> "brigadier:integer";
+            case 4 -> "brigadier:long";
+            case 5 -> "brigadier:string";
+            case 6 -> "minecraft:entity";
+            case 7 -> "minecraft:game_profile";
+            case 8 -> "minecraft:block_pos";
+            default -> null;
+        };
+    }
+
+    private static int parserId(String parser) {
+        return switch (parser) {
+            case "brigadier:bool" -> 0;
+            case "brigadier:float" -> 1;
+            case "brigadier:double" -> 2;
+            case "brigadier:integer" -> 3;
+            case "brigadier:long" -> 4;
+            case "brigadier:string" -> 5;
+            case "minecraft:entity" -> 6;
+            case "minecraft:game_profile" -> 7;
+            case "minecraft:block_pos" -> 8;
+            default -> -1;
+        };
     }
 
     private static byte[] readParserProperties(Reader in, String parser, int protocolVersion) {
@@ -297,6 +355,16 @@ public final class BrigadierCommandPacketCodec {
             byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
             writeVarInt(bytes.length);
             writeBytes(bytes);
+        }
+
+        private void writeVarInt(int value) {
+            if (value < 0) throw new IllegalArgumentException("Negative VarInt");
+            do {
+                int part = value & 0x7f;
+                value >>>= 7;
+                if (value != 0) part |= 0x80;
+                out.write(part);
+            } while (value != 0);
         }
 
         private byte[] toByteArray() { return out.toByteArray(); }
