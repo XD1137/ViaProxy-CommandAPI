@@ -132,14 +132,46 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
-    void refusesUnverifiedProtocol777ParserIdsWhenEncodingPluginArguments() {
+    void protocol777UsesItsOwnRegistryForPluginStringArguments() {
         CommandSpec command = CommandSpec.command("music")
                 .argument("track", ArgumentKind.STRING, track -> track.executes(context -> { }))
                 .build();
         BrigadierCommandTree pluginTree = BrigadierCommandTreeFactory.create(command, 765);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> BrigadierCommandPacketCodec.encode(pluginTree, 777));
+        byte[] encoded = BrigadierCommandPacketCodec.encode(pluginTree, 777);
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded, 777).orElseThrow();
+
+        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
+        assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
+        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 777));
+    }
+
+    @Test
+    void decodesProtocol777RegistryEntriesWithKnownEmptyProperties() {
+        int[] parserIds = {16, 17, 19, 20, 35, 58, 59, 60, 61};
+        String[] parsers = {
+                "minecraft:team_color", "minecraft:hex_color", "minecraft:style",
+                "minecraft:message", "minecraft:item_slots", "minecraft:dialog",
+                "minecraft:feature", "minecraft:swing_animation", "minecraft:uuid"
+        };
+
+        for (int i = 0; i < parserIds.length; i++) {
+            byte[] payload = new PayloadWriter()
+                    .varInt(2)
+                    .node(0, new int[]{1}, null, null, null, null)
+                    .nodeWithParserId(2, new int[0], null, "value", parserIds[i])
+                    .varInt(0)
+                    .bytes();
+
+            // Registry identity is decoded separately from parser-property support.
+            // Entries without a registered property codec must remain fail-closed.
+            if (parserIds[i] == 20 || parserIds[i] == 61) {
+                BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 777).orElseThrow();
+                assertEquals(parsers[i], decoded.nodes().get(1).parser());
+            } else {
+                assertTrue(BrigadierCommandPacketCodec.decode(payload, 777).isEmpty());
+            }
+        }
     }
 
     @Test
