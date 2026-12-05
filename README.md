@@ -8,7 +8,7 @@ The goal is to let independent ViaProxy plugins register Brigadier-style command
 
 **Early development — not ready for production use.**
 
-The first milestone focuses on the public command model and deterministic command registration. The ViaProxy packet bridge, client command-tree synchronization, plugin-to-plugin service discovery, and protocol-version compatibility will be implemented only after their behavior has been verified against the targeted ViaProxy version.
+The first milestone contains a transport-independent command definition model and an owner-aware, thread-safe in-memory registry. The ViaProxy packet bridge, client command-tree synchronization, plugin-to-plugin service discovery, and protocol-version compatibility are not implemented yet.
 
 ## Design goals
 
@@ -18,6 +18,25 @@ The first milestone focuses on the public command model and deterministic comman
 - Preserve backend command trees and unrelated plugin commands.
 - Handle reconnects, lobby/backend transitions, and permission changes.
 - Avoid requiring NekoGate, MusicPlay, or Login-Hall as dependencies.
+
+## Current API example
+
+```java
+CommandRegistry registry = new SimpleCommandRegistry();
+
+registry.register("MusicPlay",
+    CommandSpec.command("music")
+        .literal("play", play -> play
+            .argument("song", ArgumentKind.WORD, song -> song
+                .suggests(context -> List.of("demo", "theme"))
+                .executes(context -> {
+                    String songName = context.requireArgument("song");
+                    // Delegate to the plugin's playback service.
+                })))
+        .build());
+```
+
+The owner id is used for safe cleanup when an extension is disabled. Duplicate root names are rejected instead of silently replacing another plugin's command.
 
 ## Compatibility target
 
@@ -31,9 +50,9 @@ The first milestone focuses on the public command model and deterministic comman
 gradle clean build
 ```
 
-## Planned modules
+## Planned milestones
 
-1. Public command model and registry.
+1. **Command model and registry** — in progress.
 2. ViaProxy runtime integration and service discovery.
 3. Brigadier command-tree merge and synchronization.
 4. Command packet dispatch and suggestions.
