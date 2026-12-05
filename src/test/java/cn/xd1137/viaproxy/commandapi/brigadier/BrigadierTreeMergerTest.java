@@ -36,11 +36,11 @@ class BrigadierTreeMergerTest {
 
         BrigadierCommandTree merged = BrigadierTreeMerger.merge(backend, List.of(plugin));
 
-        assertEquals(List.of(1, 3), merged.root().children());
+        assertEquals(List.of(1, 2), merged.root().children());
         assertEquals("ban", merged.nodes().get(1).name());
-        assertEquals("music", merged.nodes().get(3).name());
-        assertEquals(List.of(4), merged.nodes().get(3).children());
-        assertEquals("track", merged.nodes().get(4).name());
+        assertEquals("music", merged.nodes().get(2).name());
+        assertEquals(List.of(3), merged.nodes().get(2).children());
+        assertEquals("track", merged.nodes().get(3).name());
         assertArrayEquals(new byte[]{2}, merged.nodes().get(4).parserProperties());
     }
 
@@ -54,9 +54,9 @@ class BrigadierTreeMergerTest {
         );
 
         BrigadierCommandTree merged = BrigadierTreeMerger.merge(backend, List.of(plugin));
-        assertEquals(2, merged.root().children().get(0));
-        assertEquals(3, merged.nodes().get(2).redirect());
-        assertEquals("target", merged.nodes().get(3).name());
+        assertEquals(1, merged.root().children().get(0));
+        assertEquals(2, merged.nodes().get(1).redirect());
+        assertEquals("target", merged.nodes().get(2).name());
     }
 
     @Test
