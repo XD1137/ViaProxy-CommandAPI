@@ -28,7 +28,7 @@ class BrigadierCommandPacketCodecTest {
         assertEquals("brigadier:string", decoded.nodes().get(2).parser());
         assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
         assertTrue(decoded.nodes().get(2).executable());
-        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded));
+        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 765));
     }
 
     @Test
