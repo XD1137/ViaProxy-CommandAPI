@@ -64,7 +64,7 @@ sessions.updateBackendServer(playerUuid, "survival");
 
 ## Brigadier tree merge groundwork
 
-The `brigadier` package contains a protocol-neutral indexed graph model and merger. It preserves the backend tree, appends plugin graph nodes, remaps child and redirect indices, and rejects duplicate root command names rather than replacing backend commands. Argument parser identifiers, opaque parser-property bytes, and suggestion-provider identifiers are retained unchanged.
+The `brigadier` package contains a protocol-neutral indexed graph model, merger, and `BrigadierCommandTreeFactory`. The factory converts a public `CommandSpec` into Brigadier nodes for Java protocol 1.13+ (protocol 393+), including vanilla string, integer, and double parser properties. Dynamic API suggestions are marked with `minecraft:ask_server`. The merger preserves the backend tree, appends plugin graph nodes, remaps child and redirect indices, and rejects duplicate root command names rather than replacing backend commands. Parser-property bytes and suggestion-provider identifiers remain explicit in the graph model.
 
 This is deliberately not a packet adapter. NetMinecraft's packet registry exposes command packet identifiers by protocol, while the current ViaProxy packet model does not provide a typed command-tree packet class. A version-aware codec is still required to parse the actual packet payload, convert it to this graph, merge it, and serialize it back without losing protocol-specific argument properties.
 
@@ -96,7 +96,7 @@ gradle clean build
 
 1. **Command model and registry** — implemented.
 2. **Runtime service and session API** — login registration, disconnect cleanup, and listener teardown implemented; backend/server-switch tracking remains.
-3. **Brigadier command-tree merge** — protocol-neutral graph model and safe index-remapping merger implemented; packet codec and client synchronization are not implemented.
+3. **Brigadier command-tree preparation** — protocol-neutral graph model, CommandSpec-to-Brigadier factory, and safe index-remapping merger implemented; packet codec and client synchronization are not implemented.
 4. **Transport-independent command dispatch** — implemented; ViaProxy packet integration and client suggestions are not implemented.
 5. **Protocol compatibility and lobby/backend transition tests** — not implemented; no real packet-level integration tests yet.
 
