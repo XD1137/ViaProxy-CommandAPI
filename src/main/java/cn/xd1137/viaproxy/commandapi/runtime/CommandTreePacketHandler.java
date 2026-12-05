@@ -26,6 +26,11 @@ import java.util.UUID;
  */
 final class CommandTreePacketHandler extends PacketHandler {
     private static final int BRIGADIER_MIN_PROTOCOL = 393;
+    private static final boolean DEBUG = Boolean.getBoolean("viaproxy.commandapi.debug");
+
+    private static void debug(String message) {
+        if (DEBUG) System.err.println("[ViaProxy-CommandAPI][DEBUG] " + message);
+    }
 
     CommandTreePacketHandler(ProxyConnection proxyConnection) {
         super(proxyConnection);
@@ -44,9 +49,15 @@ final class CommandTreePacketHandler extends PacketHandler {
         int commandsPacketId = MCPackets.S2C_COMMANDS.getId(protocolVersion);
         if (commandsPacketId < 0 || unknownPacket.packetId != commandsPacketId) return true;
 
+        debug("S2C Declare Commands received: protocol=" + protocolVersion
+                + ", packetId=" + unknownPacket.packetId
+                + ", payloadBytes=" + (unknownPacket.data == null ? -1 : unknownPacket.data.length));
+
         try {
             var api = CommandAPI.get();
             var registered = api.commands().commands();
+            debug("Registered command roots=" + registered.size() + " "
+                    + registered.stream().map(command -> command.root().name()).toList());
             if (registered.isEmpty()) return true;
 
             CommandSession playerSession = session();
@@ -55,14 +66,24 @@ final class CommandTreePacketHandler extends PacketHandler {
                     .map(command -> cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandTreeFactory
                             .create(command, protocolVersion))
                     .toList();
+            debug("Permission-visible plugin command trees=" + pluginTrees.size()
+                    + ", sessionPresent=" + (playerSession != null));
             if (pluginTrees.isEmpty()) return true;
-            cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandPacketCodec
-                    .merge(unknownPacket.data, pluginTrees, protocolVersion)
-                    .ifPresent(merged -> unknownPacket.data = merged);
+            var merged = cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandPacketCodec
+                    .merge(unknownPacket.data, pluginTrees, protocolVersion);
+            if (merged.isPresent()) {
+                unknownPacket.data = merged.get();
+                debug("Declare Commands merged successfully: originalBytes="
+                        + (unknownPacket.data == null ? -1 : unknownPacket.data.length)
+                        + ", mergedBytes=" + merged.get().length);
+            } else {
+                debug("Declare Commands merge skipped; original backend packet will be preserved.");
+            }
         } catch (RuntimeException exception) {
             // Keep the original backend payload on every unsupported or invalid case.
             System.err.println("[ViaProxy-CommandAPI] Could not inject command tree: "
                     + exception.getMessage());
+            if (DEBUG) exception.printStackTrace(System.err);
         }
         return true;
     }
@@ -103,7 +124,9 @@ final class CommandTreePacketHandler extends PacketHandler {
             CommandSession session = session();
             if (session == null) return false;
 
+            debug("C2S command received: " + commandLine);
             CommandDispatchResult result = CommandAPI.get().dispatcher().dispatch(session, commandLine);
+            debug("C2S command dispatch result: command=" + commandLine + ", result=" + result);
             if (result == CommandDispatchResult.UNKNOWN_COMMAND
                     || result == CommandDispatchResult.INCOMPLETE
                     || result == CommandDispatchResult.INVALID_ARGUMENT
@@ -140,6 +163,7 @@ final class CommandTreePacketHandler extends PacketHandler {
             CommandSession session = session();
             if (session == null) return false;
             List<String> matches = CommandAPI.get().dispatcher().suggest(session, text);
+            debug("C2S completion: input=" + text + ", matches=" + matches.size());
 
             int responsePacketId = MCPackets.S2C_COMMAND_SUGGESTIONS.getId(protocolVersion);
             if (responsePacketId < 0) return false;
