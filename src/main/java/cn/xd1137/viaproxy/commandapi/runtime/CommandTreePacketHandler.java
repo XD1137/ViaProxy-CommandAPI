@@ -15,7 +15,9 @@ import net.raphimc.netminecraft.packet.UnknownPacket;
 import net.raphimc.viaproxy.proxy.packethandler.PacketHandler;
 import net.raphimc.viaproxy.proxy.session.ProxyConnection;
 
+import java.net.SocketAddress;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -31,6 +33,7 @@ final class CommandTreePacketHandler extends PacketHandler {
 
     @Override
     public boolean handleP2S(Packet packet, List<ChannelFutureListener> listeners) {
+        refreshBackendSession();
         if (this.proxyConnection.getP2sConnectionState() != ConnectionState.PLAY
                 || !(packet instanceof UnknownPacket unknownPacket)) {
             return true;
@@ -165,6 +168,23 @@ final class CommandTreePacketHandler extends PacketHandler {
         String rootPrefix = separator < 0 ? commandLine : commandLine.substring(0, separator);
         return CommandAPI.get().commands().commands().stream()
                 .anyMatch(command -> command.root().name().startsWith(rootPrefix));
+    }
+
+    private void refreshBackendSession() {
+        SocketAddress address = this.proxyConnection.getServerAddress();
+        if (address == null || this.proxyConnection.getGameProfile() == null
+                || this.proxyConnection.getGameProfile().getId() == null) {
+            return;
+        }
+
+        UUID playerId = this.proxyConnection.getGameProfile().getId();
+        var api = CommandAPI.get();
+        api.sessions().find(playerId).ifPresent(current -> {
+            String resolved = api.resolveBackendServer(address);
+            if (!Objects.equals(current.backendServer(), resolved)) {
+                api.sessions().updateBackendServer(playerId, resolved);
+            }
+        });
     }
 
     private CommandSession session() {
