@@ -25,7 +25,7 @@ class BrigadierCommandPacketCodecTest {
         assertEquals(original.root().children(), decoded.root().children());
         assertEquals("music", decoded.nodes().get(1).name());
         assertEquals("track", decoded.nodes().get(2).name());
-        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
+        assertEquals("brigadier:string", decoded.nodes().get(1).parser());
         assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
         assertTrue(decoded.nodes().get(2).executable());
         assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 765));
@@ -43,17 +43,17 @@ class BrigadierCommandPacketCodecTest {
 
         assertEquals(7, decoded.nodes().size());
         assertEquals(BrigadierNode.Kind.ROOT, decoded.root().kind());
-        assertEquals("skin", decoded.nodes().get(1).name());
-        assertEquals("player", decoded.nodes().get(2).name());
+        assertEquals("skin", decoded.nodes().get(6).name());
+        assertEquals("player", decoded.nodes().get(1).name());
         assertEquals("brigadier:string", decoded.nodes().get(2).parser());
-        assertArrayEquals(new byte[]{0}, decoded.nodes().get(2).parserProperties());
-        assertEquals(java.util.List.of(1), decoded.root().children());
+        assertArrayEquals(new byte[]{0}, decoded.nodes().get(1).parserProperties());
+        assertEquals(java.util.List.of(6), decoded.root().children());
 
         byte[] reencoded = BrigadierCommandPacketCodec.encode(decoded, 774);
         BrigadierCommandTree roundTripped = BrigadierCommandPacketCodec.decode(reencoded, 774).orElseThrow();
         assertEquals(decoded.nodes().size(), roundTripped.nodes().size());
         assertEquals(decoded.root().children(), roundTripped.root().children());
-        assertEquals("brigadier:string", roundTripped.nodes().get(2).parser());
+        assertEquals("brigadier:string", roundTripped.nodes().get(1).parser());
     }
 
     @Test
