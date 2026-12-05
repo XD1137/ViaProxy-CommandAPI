@@ -14,6 +14,7 @@ public final class CommandAPI {
 
     private final CommandRegistry commands;
     private final SessionManager sessions;
+    private volatile PermissionProvider permissionProvider = (session, permission) -> false;
 
     private CommandAPI(CommandRegistry commands, SessionManager sessions) {
         this.commands = Objects.requireNonNull(commands, "commands");
@@ -54,5 +55,19 @@ public final class CommandAPI {
     /** Shared player-session store for dependent plugins. */
     public SessionManager sessions() {
         return sessions;
+    }
+
+    /**
+     * Installs the permission resolver used by runtime command dispatch and
+     * completion. Permissions are denied by default when no resolver is set.
+     */
+    public void setPermissionProvider(PermissionProvider permissionProvider) {
+        this.permissionProvider = Objects.requireNonNull(permissionProvider, "permissionProvider");
+    }
+
+    /** Creates a dispatcher backed by this API's registry and permission resolver. */
+    public CommandDispatcher dispatcher() {
+        return new CommandDispatcher(commands, (session, permission) ->
+                permissionProvider.hasPermission(session, permission));
     }
 }
