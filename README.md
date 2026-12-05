@@ -97,7 +97,7 @@ gradle clean build
 1. **Command model and registry** — implemented.
 2. **Runtime service and session API** — login registration, disconnect cleanup, and listener teardown implemented; backend/server-switch tracking remains.
 3. **Brigadier command-tree synchronization** — protocol-neutral graph model, CommandSpec-to-Brigadier factory, safe index-remapping merger, strict limited-allowlist payload codec, and standard-handler `S2C_COMMANDS` runtime injection implemented; broader parser coverage and real-client compatibility tests remain.
-4. **Transport-independent command dispatch** — implemented; incoming command packet interception, command execution routing, and live suggestions are not implemented.
+4. **Command dispatch and completion** — dispatcher, incoming command packet routing, and local tab-completion responses implemented; real client compatibility tests remain.
 5. **Protocol compatibility and lobby/backend transition tests** — not implemented; no real packet-level integration tests yet.
 
-This project deliberately does not claim that registered commands are fully usable in-game until incoming command dispatch, live suggestions, and real ViaProxy integration tests are complete.
+This project remains early development. Command execution and local suggestions are now wired for registered command roots, but real ViaProxy/client testing, parser coverage across popular backend command trees, and lobby/backend transition verification are still required before production use.
