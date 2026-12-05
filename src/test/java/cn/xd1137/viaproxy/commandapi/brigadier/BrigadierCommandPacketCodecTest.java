@@ -44,6 +44,21 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void decodesCommonVanillaZeroPropertyParsers() {
+        byte[] payload = new PayloadWriter()
+                .varInt(3)
+                .node(0, new int[]{1, 2}, null, null, null, null)
+                .node(2, new int[0], null, "player", "minecraft:game_profile", new byte[0])
+                .node(2, new int[0], null, "position", "minecraft:block_pos", new byte[0])
+                .varInt(0)
+                .bytes();
+
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 765).orElseThrow();
+        assertEquals("minecraft:game_profile", decoded.nodes().get(1).parser());
+        assertEquals("minecraft:block_pos", decoded.nodes().get(2).parser());
+    }
+
+    @Test
     void malformedAndTrailingPayloadsAreRejected() {
         assertTrue(BrigadierCommandPacketCodec.decode(new byte[]{(byte) 0x80}, 765).isEmpty());
 
