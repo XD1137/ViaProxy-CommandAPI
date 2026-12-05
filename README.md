@@ -4,7 +4,7 @@ A shared command API for independent ViaProxy plugins.
 
 **Early development — not ready for production use.**
 
-The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service entry point, and a transport-neutral player-session store. It does **not** yet synchronize commands to Minecraft clients or dispatch client command packets.
+The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service, player-session storage, and a basic ViaProxy login/disconnect lifecycle bridge. It does **not** yet synchronize commands to Minecraft clients or dispatch client command packets.
 
 ## Design goals
 
@@ -51,17 +51,16 @@ The owner id is used for safe cleanup when a consumer plugin is disabled. Duplic
 
 The shared session store is available through `CommandAPI.get().sessions()`. Sessions contain a UUID, username, opaque sender reference, optional backend name, protocol version, and join timestamp.
 
+The runtime plugin now listens for ViaProxy's `ClientLoggedInEvent`. It registers a session using the authenticated GameProfile UUID/name and client protocol version. When the client-side channel closes, the matching session is removed. The close callback checks sender identity so a delayed close from an old connection cannot remove a newer reconnect using the same UUID.
+
+The listener is unregistered when the CommandAPI plugin is disabled. Backend names remain unset: the login event does not identify the backend, and ViaProxy's server-id hash is not treated as a server name.
+
+Consumer plugins can still update the backend field when they have authoritative routing information:
+
 ```java
 SessionManager sessions = CommandAPI.get().sessions();
-sessions.register(new CommandSession(
-    playerUuid, playerName, sender, "lobby", protocolVersion, System.currentTimeMillis()
-));
-
 sessions.updateBackendServer(playerUuid, "survival");
-sessions.unregister(playerUuid);
 ```
-
-The session API is currently an in-memory abstraction. Automatic ViaProxy connect/disconnect and server-switch event wiring is not implemented yet.
 
 ## Dispatching commands
 
@@ -90,7 +89,7 @@ gradle clean build
 ## Current milestones
 
 1. **Command model and registry** — implemented.
-2. **Runtime service and session API** — implemented as an API skeleton; automatic lifecycle integration remains.
+2. **Runtime service and session API** — login registration, disconnect cleanup, and listener teardown implemented; backend/server-switch tracking remains.
 3. **Brigadier command-tree merge and synchronization** — not implemented.
 4. **Transport-independent command dispatch** — implemented; ViaProxy packet integration and client suggestions are not implemented.
 5. **Protocol compatibility and lobby/backend transition tests** — not implemented.
