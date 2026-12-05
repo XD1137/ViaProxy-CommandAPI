@@ -41,33 +41,96 @@ public final class BrigadierCommandPacketCodec {
     private BrigadierCommandPacketCodec() {
     }
 
+    private static void decodeFailure(byte[] payload, int protocolVersion,
+                                      String reason, int nodeIndex, int offset) {
+        int payloadBytes = payload == null ? -1 : payload.length;
+        String context = payload == null ? "null" : hexWindow(payload, offset);
+        debug("Backend command tree decode failed: reason=" + reason
+                + ", nodeIndex=" + nodeIndex + ", offset=" + offset
+                + ", protocol=" + protocolVersion + ", payloadBytes=" + payloadBytes
+                + ", contextHex=" + context);
+    }
+
+    /** Returns a bounded byte window around the failing decoder offset. */
+    private static String hexWindow(byte[] bytes, int offset) {
+        if (bytes == null) return "null";
+        int safeOffset = Math.max(0, Math.min(offset, bytes.length));
+        int start = Math.max(0, safeOffset - 12);
+        int end = Math.min(bytes.length, safeOffset + 20);
+        StringBuilder result = new StringBuilder((end - start) * 3);
+        for (int i = start; i < end; i++) {
+            if (i > start) result.append(' ');
+            result.append(String.format("%02x", bytes[i] & 0xff));
+        }
+        return "[" + start + ".." + end + "] " + result;
+    }
+
     public static Optional<BrigadierCommandTree> decode(byte[] payload, int protocolVersion) {
-        if (payload == null || protocolVersion < BrigadierCommandTreeFactory.MIN_PROTOCOL_VERSION) return Optional.empty();
+        if (payload == null) {
+            decodeFailure(null, protocolVersion, "null payload", -1, 0);
+            return Optional.empty();
+        }
+        if (protocolVersion < BrigadierCommandTreeFactory.MIN_PROTOCOL_VERSION) {
+            decodeFailure(payload, protocolVersion, "unsupported protocol version", -1, 0);
+            return Optional.empty();
+        }
+
+        Reader in = new Reader(payload);
+        int nodeIndex = -1;
         try {
-            Reader in = new Reader(payload);
             int count = in.readVarInt();
             if (count < 1 || count > MAX_NODES) {
-                debug("Backend command tree decode failed: invalid node count=" + count
-                        + ", payloadBytes=" + payload.length + ", protocol=" + protocolVersion);
+                decodeFailure(payload, protocolVersion, "invalid node count=" + count,
+                        -1, in.position());
                 return Optional.empty();
             }
 
             List<BrigadierNode> nodes = new ArrayList<>(count);
-            for (int i = 0; i < count; i++) {
+            for (nodeIndex = 0; nodeIndex < count; nodeIndex++) {
                 int nodeStart = in.position();
                 int flags = in.readUnsignedByte();
-                if ((flags & ~0x1f) != 0) return Optional.empty();
+                if ((flags & ~0x1f) != 0) {
+                    decodeFailure(payload, protocolVersion,
+                            "reserved node flag bits set: flags=0x" + Integer.toHexString(flags),
+                            nodeIndex, nodeStart);
+                    return Optional.empty();
+                }
+
                 int nodeType = flags & 0x03;
-                if (nodeType > 2) return Optional.empty();
+                if (nodeType > 2) {
+                    decodeFailure(payload, protocolVersion, "invalid node type=" + nodeType,
+                            nodeIndex, nodeStart);
+                    return Optional.empty();
+                }
 
                 int childCount = in.readVarInt();
-                if (childCount < 0 || childCount > count) return Optional.empty();
+                if (childCount < 0 || childCount > count) {
+                    decodeFailure(payload, protocolVersion, "invalid child count=" + childCount
+                                    + ", nodeCount=" + count,
+                            nodeIndex, in.position());
+                    return Optional.empty();
+                }
+
                 List<Integer> children = new ArrayList<>(childCount);
                 for (int child = 0; child < childCount; child++) {
-                    children.add(in.readVarInt());
+                    int childIndex = in.readVarInt();
+                    if (childIndex < 0 || childIndex >= count) {
+                        decodeFailure(payload, protocolVersion, "child index out of range=" + childIndex
+                                        + ", nodeCount=" + count,
+                                nodeIndex, in.position());
+                        return Optional.empty();
+                    }
+                    children.add(childIndex);
                 }
 
                 Integer redirect = (flags & 0x08) != 0 ? in.readVarInt() : null;
+                if (redirect != null && (redirect < 0 || redirect >= count)) {
+                    decodeFailure(payload, protocolVersion, "redirect index out of range=" + redirect
+                                    + ", nodeCount=" + count,
+                            nodeIndex, in.position());
+                    return Optional.empty();
+                }
+
                 String name = nodeType == 0 ? null : in.readString();
                 String parser = null;
                 byte[] properties = new byte[0];
@@ -82,18 +145,18 @@ public final class BrigadierCommandPacketCodec {
                         parser = in.readString();
                     }
                     if (parser == null) {
-                        debug("Backend command tree decode failed: unsupported parserId=" + parserId
-                                + ", nodeIndex=" + i + ", nodeStart=" + nodeStart
-                                + ", parserOffset=" + parserOffset + ", protocol=" + protocolVersion
-                                + ", payloadBytes=" + payload.length + ", payloadHex=" + hex(payload));
+                        decodeFailure(payload, protocolVersion,
+                                "unsupported parserId=" + parserId,
+                                nodeIndex, parserOffset);
                         return Optional.empty();
                     }
+
                     properties = readParserProperties(in, parser, protocolVersion);
                     if (properties == null) {
-                        debug("Backend command tree decode failed: unsupported parser=\"" + parser
-                                + "\", parserId=" + parserId + ", nodeIndex=" + i + ", nodeStart=" + nodeStart
-                                + ", parserOffset=" + parserOffset + ", protocol=" + protocolVersion
-                                + ", payloadBytes=" + payload.length + ", payloadHex=" + hex(payload));
+                        decodeFailure(payload, protocolVersion,
+                                "unsupported parser properties for parser=" + parser
+                                        + ", parserId=" + parserId,
+                                nodeIndex, parserOffset);
                         return Optional.empty();
                     }
                     if ((flags & 0x10) != 0) suggestions = in.readString();
@@ -109,23 +172,34 @@ public final class BrigadierCommandPacketCodec {
                         (flags & 0x04) != 0));
             }
 
+            int rootOffset = in.position();
             int rootIndex = in.readVarInt();
-            if (rootIndex < 0 || rootIndex >= nodes.size() || in.remaining() != 0
-                    || nodes.get(rootIndex).kind() != BrigadierNode.Kind.ROOT) {
-                debug("Backend command tree decode failed: rootIndex=" + rootIndex
-                        + ", trailingBytes=" + in.remaining() + ", nodes=" + count
-                        + ", protocol=" + protocolVersion);
+            if (rootIndex < 0 || rootIndex >= nodes.size()) {
+                decodeFailure(payload, protocolVersion, "root index out of range=" + rootIndex
+                                + ", nodeCount=" + nodes.size(),
+                        -1, rootOffset);
+                return Optional.empty();
+            }
+            if (nodes.get(rootIndex).kind() != BrigadierNode.Kind.ROOT) {
+                decodeFailure(payload, protocolVersion, "root index points to non-root node="
+                                + rootIndex + ", kind=" + nodes.get(rootIndex).kind(),
+                        rootIndex, rootOffset);
+                return Optional.empty();
+            }
+            if (in.remaining() != 0) {
+                decodeFailure(payload, protocolVersion, "trailing bytes=" + in.remaining(),
+                        -1, in.position());
                 return Optional.empty();
             }
             return Optional.of(new BrigadierCommandTree(normalizeRoot(nodes, rootIndex)));
         } catch (RuntimeException exception) {
-            debug("Backend command tree decode failed: " + exception.getClass().getSimpleName()
-                    + ": " + exception.getMessage() + ", protocol=" + protocolVersion
-                    + ", payloadBytes=" + (payload == null ? -1 : payload.length));
+            decodeFailure(payload, protocolVersion,
+                    "exception=" + exception.getClass().getSimpleName()
+                            + (exception.getMessage() == null ? "" : ": " + exception.getMessage()),
+                    nodeIndex, in.position());
             return Optional.empty();
         }
     }
-
     /**
      * Decodes, merges, and re-encodes a backend payload. Empty means the caller
      * must forward the original payload unchanged.

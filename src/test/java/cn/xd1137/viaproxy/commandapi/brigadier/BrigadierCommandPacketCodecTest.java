@@ -95,6 +95,35 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void rejectsInvalidNodeMetadata() {
+        byte[] reservedFlags = new PayloadWriter()
+                .varInt(1)
+                .node(0x20, new int[0], null, null, null, null)
+                .varInt(0)
+                .bytes();
+        byte[] reservedNodeType = new PayloadWriter()
+                .varInt(1)
+                .node(3, new int[0], null, null, null, null)
+                .varInt(0)
+                .bytes();
+        byte[] invalidChildIndex = new PayloadWriter()
+                .varInt(1)
+                .node(0, new int[]{1}, null, null, null, null)
+                .varInt(0)
+                .bytes();
+        byte[] invalidRedirectIndex = new PayloadWriter()
+                .varInt(1)
+                .node(0x08, new int[0], 1, null, null, null)
+                .varInt(0)
+                .bytes();
+
+        assertTrue(BrigadierCommandPacketCodec.decode(reservedFlags, 765).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(reservedNodeType, 765).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(invalidChildIndex, 765).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(invalidRedirectIndex, 765).isEmpty());
+    }
+
+    @Test
     void mergesPluginTreeWithoutReplacingBackendRootCommands() {
         byte[] backendPayload = new PayloadWriter()
                 .varInt(2)
