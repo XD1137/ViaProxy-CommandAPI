@@ -66,8 +66,8 @@ class CommandDispatcherTest {
 
         assertEquals(List.of("music"), dispatcher.suggest(player, "/mu"));
         assertEquals(List.of("play"), dispatcher.suggest(player, "/music p"));
-        assertEquals(List.of("demo", "theme"), dispatcher.suggest(player, "/music play d")
-                .stream().filter(value -> value.startsWith("d")).toList());
+        assertEquals(List.of("demo"), dispatcher.suggest(player, "/music play d"));
+        assertEquals(List.of("demo", "theme"), dispatcher.suggest(player, "/music play "));
     }
 
     @Test
