@@ -132,6 +132,17 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void refusesUnverifiedProtocol777ParserIdsWhenEncodingPluginArguments() {
+        CommandSpec command = CommandSpec.command("music")
+                .argument("track", ArgumentKind.STRING, track -> track.executes(context -> { }))
+                .build();
+        BrigadierCommandTree pluginTree = BrigadierCommandTreeFactory.create(command, 765);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> BrigadierCommandPacketCodec.encode(pluginTree, 777));
+    }
+
+    @Test
     void rejectsInvalidNodeMetadata() {
         byte[] reservedFlags = new PayloadWriter()
                 .varInt(1)
