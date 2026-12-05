@@ -55,6 +55,41 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void mergesPluginTreeWithoutReplacingBackendRootCommands() {
+        byte[] backendPayload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .node(1, new int[0], null, "backend", null, null)
+                .varInt(0)
+                .bytes();
+        BrigadierCommandTree plugin = BrigadierCommandTreeFactory.create(
+                CommandSpec.command("music").build(), 765);
+
+        byte[] mergedPayload = BrigadierCommandPacketCodec
+                .merge(backendPayload, java.util.List.of(plugin), 765).orElseThrow();
+        BrigadierCommandTree merged = BrigadierCommandPacketCodec.decode(mergedPayload, 765).orElseThrow();
+
+        assertEquals(java.util.List.of(1, 2), merged.root().children());
+        assertEquals("backend", merged.nodes().get(1).name());
+        assertEquals("music", merged.nodes().get(2).name());
+    }
+
+    @Test
+    void duplicatePluginRootMakesMergeFailClosed() {
+        byte[] backendPayload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .node(1, new int[0], null, "music", null, null)
+                .varInt(0)
+                .bytes();
+        BrigadierCommandTree plugin = BrigadierCommandTreeFactory.create(
+                CommandSpec.command("music").build(), 765);
+
+        assertTrue(BrigadierCommandPacketCodec
+                .merge(backendPayload, java.util.List.of(plugin), 765).isEmpty());
+    }
+
+    @Test
     void preservesBackendParserPropertiesForSupportedNumericParser() {
         byte[] payload = new PayloadWriter()
                 .varInt(2)
