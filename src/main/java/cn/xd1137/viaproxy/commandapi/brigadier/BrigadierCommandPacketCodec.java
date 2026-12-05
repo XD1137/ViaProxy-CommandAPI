@@ -110,13 +110,14 @@ public final class BrigadierCommandPacketCodec {
             }
 
             int rootIndex = in.readVarInt();
-            if (rootIndex != 0 || in.remaining() != 0) {
+            if (rootIndex < 0 || rootIndex >= nodes.size() || in.remaining() != 0
+                    || nodes.get(rootIndex).kind() != BrigadierNode.Kind.ROOT) {
                 debug("Backend command tree decode failed: rootIndex=" + rootIndex
                         + ", trailingBytes=" + in.remaining() + ", nodes=" + count
                         + ", protocol=" + protocolVersion);
                 return Optional.empty();
             }
-            return Optional.of(new BrigadierCommandTree(nodes));
+            return Optional.of(new BrigadierCommandTree(normalizeRoot(nodes, rootIndex)));
         } catch (RuntimeException exception) {
             debug("Backend command tree decode failed: " + exception.getClass().getSimpleName()
                     + ": " + exception.getMessage() + ", protocol=" + protocolVersion
@@ -189,6 +190,38 @@ public final class BrigadierCommandPacketCodec {
         byte[] encoded = out.toByteArray();
         if (decode(encoded, protocolVersion).isEmpty()) throw new IllegalArgumentException("Invalid or unsupported parser properties");
         return encoded;
+    }
+
+    /**
+     * The wire format carries an explicit root index; it is not required to be
+     * zero. The in-memory graph uses node zero as its root, so normalize the
+     * indices while preserving every edge and redirect.
+     */
+    private static List<BrigadierNode> normalizeRoot(List<BrigadierNode> nodes, int rootIndex) {
+        int[] remap = new int[nodes.size()];
+        remap[rootIndex] = 0;
+        int next = 1;
+        for (int i = 0; i < nodes.size(); i++) {
+            if (i != rootIndex) remap[i] = next++;
+        }
+
+        List<BrigadierNode> normalized = new ArrayList<>(nodes.size());
+        for (int newIndex = 0; newIndex < nodes.size(); newIndex++) {
+            int oldIndex = newIndex == 0 ? rootIndex : findOldIndex(remap, newIndex);
+            BrigadierNode node = nodes.get(oldIndex);
+            List<Integer> children = node.children().stream().map(index -> remap[index]).toList();
+            Integer redirect = node.redirect() == null ? null : remap[node.redirect()];
+            normalized.add(new BrigadierNode(node.kind(), node.name(), children, redirect,
+                    node.parser(), node.parserProperties(), node.suggestionProvider(), node.executable()));
+        }
+        return normalized;
+    }
+
+    private static int findOldIndex(int[] remap, int newIndex) {
+        for (int oldIndex = 0; oldIndex < remap.length; oldIndex++) {
+            if (remap[oldIndex] == newIndex) return oldIndex;
+        }
+        throw new IllegalArgumentException("Missing remapped node index " + newIndex);
     }
 
     /**
