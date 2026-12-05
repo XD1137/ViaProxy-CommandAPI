@@ -103,6 +103,7 @@ final class CommandTreePacketHandler extends PacketHandler {
             CommandDispatchResult result = CommandAPI.get().dispatcher().dispatch(session, commandLine);
             if (result == CommandDispatchResult.UNKNOWN_COMMAND
                     || result == CommandDispatchResult.INCOMPLETE
+                    || result == CommandDispatchResult.INVALID_ARGUMENT
                     || result == CommandDispatchResult.NO_EXECUTOR) {
                 // A root may intentionally expose a subcommand for another
                 // packet handler/plugin. Leave unhandled branches in the chain.
