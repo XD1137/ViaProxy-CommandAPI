@@ -4,7 +4,7 @@ A shared command API for independent ViaProxy plugins.
 
 **Early development — not ready for production use.**
 
-The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service, player-session storage, a ViaProxy login/disconnect lifecycle bridge, a protocol-neutral Brigadier graph merger, and a strict Declare Commands payload codec. The runtime now hooks standard Java backend connections and merges registered plugin command trees into backend `S2C_COMMANDS` packets. Unsupported or malformed command trees are forwarded unchanged. Client-side command execution and live suggestions are still follow-up work.
+The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service, player-session storage, a ViaProxy login/disconnect lifecycle bridge, a protocol-neutral Brigadier graph merger, a strict Declare Commands payload codec, and a runtime command/Tab-completion packet bridge. Standard Java backend connections receive merged plugin command trees; registered plugin command inputs are dispatched locally, and plugin-root completions are answered locally. Unsupported or malformed backend command trees are forwarded unchanged.
 
 ## Design goals
 
@@ -66,11 +66,11 @@ sessions.updateBackendServer(playerUuid, "survival");
 
 The `brigadier` package contains a protocol-neutral indexed graph model, merger, and `BrigadierCommandTreeFactory`. The factory converts a public `CommandSpec` into Brigadier nodes for Java protocol 1.13+ (protocol 393+), including vanilla string, integer, and double parser properties. Dynamic API suggestions are marked with `minecraft:ask_server`. The merger preserves the backend tree, appends plugin graph nodes, remaps child and redirect indices, and rejects duplicate root command names rather than replacing backend commands. Parser-property bytes and suggestion-provider identifiers remain explicit in the graph model.
 
-`BrigadierCommandPacketCodec` reads and writes the Java Declare Commands payload for the explicitly supported parser layouts (`brigadier:bool`, `brigadier:string`, numeric Brigadier parsers, `minecraft:entity`, `minecraft:score_holder`, and `minecraft:time` on protocol 765+). It rejects unknown parser layouts, malformed node flags, invalid indices, and trailing bytes rather than guessing property lengths. `CommandTreePacketHandler` is installed through `Proxy2ServerHandlerCreationEvent` for standard Java backend connections and processes `MCPackets.S2C_COMMANDS` using the backend protocol version; it merges current registry entries and replaces only the raw packet payload when the merge succeeds. Unsupported payloads, duplicate command roots, and unsupported parser layouts leave the original backend payload untouched. This runtime hook does not replace custom proxy-to-server handlers installed by other plugins.
+`BrigadierCommandPacketCodec` reads and writes the Java Declare Commands payload for a conservative parser allowlist: Brigadier bool/string/numeric parsers, entity and score-holder flag parsers, time (protocol 765+), and common zero-property vanilla parsers such as game profile, block position, vectors, item/component/nbt, scoreboard, range, dimension, and UUID arguments. It rejects unknown parser layouts, malformed node flags, invalid indices, and trailing bytes rather than guessing property lengths. `CommandTreePacketHandler` is installed through `Proxy2ServerHandlerCreationEvent` for standard Java backend connections and processes `MCPackets.S2C_COMMANDS` using the backend protocol version; it merges current registry entries and replaces only the raw packet payload when the merge succeeds. Unsupported payloads, duplicate command roots, and unsupported parser layouts leave the original backend payload untouched. This runtime hook does not replace custom proxy-to-server handlers installed by other plugins.
 
 ## Dispatching commands
 
-The transport-independent dispatcher can execute a registered command once a packet adapter has identified the player session:
+The runtime packet bridge dispatches registered plugin commands from client command packets. The same dispatcher can also be called directly by consumer plugins:
 
 ```java
 CommandAPI api = CommandAPI.get();
@@ -82,7 +82,7 @@ CommandDispatcher dispatcher = new CommandDispatcher(
 CommandDispatchResult result = dispatcher.dispatch(session, "/music play demo");
 ```
 
-The dispatcher supports nested literals, WORD/STRING/INTEGER/DECIMAL/GREEDY_STRING arguments, quoted input, permission checks, and executor error isolation. It is not yet connected to incoming Minecraft command/chat packets, so the command tree can be advertised to the client but executing a plugin command in-game is not implemented yet. Dynamic `minecraft:ask_server` suggestions likewise need the request/response packet bridge.
+The dispatcher supports nested literals, WORD/STRING/INTEGER/DECIMAL/GREEDY_STRING arguments, quoted input, permission checks, executor error isolation, and context-aware completion resolution. The runtime bridge intercepts registered roots in legacy chat-command packets and modern command packets, dispatches them, and consumes only plugin-owned commands; unknown commands continue to the backend. Plugin-root tab-completion requests are answered locally using literal children and dynamic `SuggestionProvider` callbacks. Configure permission checks with `CommandAPI.get().setPermissionProvider((session, permission) -> ...)`; permissions are denied by default when no resolver is configured.
 
 ## Build
 
