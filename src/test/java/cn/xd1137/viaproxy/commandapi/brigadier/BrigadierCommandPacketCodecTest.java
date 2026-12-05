@@ -152,15 +152,14 @@ class BrigadierCommandPacketCodecTest {
                 "minecraft:resource_or_tag", "minecraft:resource_or_tag_key",
                 "minecraft:resource", "minecraft:resource_key", "minecraft:resource_selector"
         };
-        byte[] payload = new PayloadWriter().varInt(parsers.length + 1)
+        PayloadWriter writer = new PayloadWriter()
+                .varInt(parsers.length + 1)
                 .node(0, new int[]{1, 2, 3, 4, 5}, null, null, null, null);
         for (int i = 0; i < parsers.length; i++) {
-            payload.nodeWithParserIdAndProperties(2, new int[0], null,
+            writer.nodeWithParserIdAndProperties(2, new int[0], null,
                     "registry" + i, 44 + i, "minecraft:item");
         }
-        payload.varInt(0);
-
-        byte[] encoded = payload.bytes();
+        byte[] encoded = writer.varInt(0).bytes();
         BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded, 777).orElseThrow();
         for (int i = 0; i < parsers.length; i++) {
             BrigadierNode argument = decoded.nodes().get(i + 1);
