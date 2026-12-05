@@ -165,7 +165,7 @@ class BrigadierCommandPacketCodecTest {
         for (int i = 0; i < parsers.length; i++) {
             BrigadierNode argument = decoded.nodes().get(i + 1);
             assertEquals(parsers[i], argument.parser());
-            assertArrayEquals(new byte[]{13, 109, 105, 110, 101, 99, 114, 97, 102, 116,
+            assertArrayEquals(new byte[]{14, 109, 105, 110, 101, 99, 114, 97, 102, 116,
                     58, 105, 116, 101, 109}, argument.parserProperties());
         }
         assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 777));
