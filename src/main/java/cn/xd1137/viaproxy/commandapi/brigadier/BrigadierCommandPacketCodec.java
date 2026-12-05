@@ -22,8 +22,8 @@ public final class BrigadierCommandPacketCodec {
     private BrigadierCommandPacketCodec() {
     }
 
-    public static Optional<BrigadierCommandTree> decode(byte[] payload) {
-        if (payload == null) return Optional.empty();
+    public static Optional<BrigadierCommandTree> decode(byte[] payload, int protocolVersion) {
+        if (payload == null || protocolVersion < BrigadierCommandTreeFactory.MIN_PROTOCOL_VERSION) return Optional.empty();
         try {
             Reader in = new Reader(payload);
             int count = in.readVarInt();
@@ -49,7 +49,7 @@ public final class BrigadierCommandPacketCodec {
                 String suggestions = null;
                 if (nodeType == 2) {
                     parser = in.readString();
-                    properties = readParserProperties(in, parser);
+                    properties = readParserProperties(in, parser, protocolVersion);
                     if (properties == null) return Optional.empty();
                     if ((flags & 0x10) != 0) suggestions = in.readString();
                 }
@@ -72,8 +72,9 @@ public final class BrigadierCommandPacketCodec {
         }
     }
 
-    public static byte[] encode(BrigadierCommandTree tree) {
+    public static byte[] encode(BrigadierCommandTree tree, int protocolVersion) {
         if (tree == null) throw new IllegalArgumentException("tree cannot be null");
+        if (protocolVersion < BrigadierCommandTreeFactory.MIN_PROTOCOL_VERSION) throw new IllegalArgumentException("Unsupported protocol version: " + protocolVersion);
         Writer out = new Writer();
         out.writeVarInt(tree.nodes().size());
         for (BrigadierNode node : tree.nodes()) {
@@ -92,7 +93,7 @@ public final class BrigadierCommandPacketCodec {
             if (node.kind() != BrigadierNode.Kind.ROOT) out.writeString(node.name());
             if (node.kind() == BrigadierNode.Kind.ARGUMENT) {
                 // Validate that the parser layout is understood before emitting it.
-                if (!isSupportedParser(node.parser())) {
+                if (!isSupportedParser(node.parser(), protocolVersion)) {
                     throw new IllegalArgumentException("Unsupported Brigadier parser: " + node.parser());
                 }
                 out.writeString(node.parser());
@@ -101,10 +102,12 @@ public final class BrigadierCommandPacketCodec {
             }
         }
         out.writeVarInt(0);
-        return out.toByteArray();
+        byte[] encoded = out.toByteArray();
+        if (decode(encoded, protocolVersion).isEmpty()) throw new IllegalArgumentException("Invalid or unsupported parser properties");
+        return encoded;
     }
 
-    private static byte[] readParserProperties(Reader in, String parser) {
+    private static byte[] readParserProperties(Reader in, String parser, int protocolVersion) {
         int start = in.position();
         switch (parser) {
             case "brigadier:bool" -> { }
@@ -124,17 +127,18 @@ public final class BrigadierCommandPacketCodec {
                 if ((flags & 0x02) != 0) in.skip(width);
             }
             case "minecraft:entity", "minecraft:score_holder" -> in.skip(1);
-            case "minecraft:time" -> in.skip(4);
+            case "minecraft:time" -> { if (protocolVersion < 765) return null; in.skip(4); }
             default -> { return null; }
         }
         return in.copyRange(start, in.position());
     }
 
-    private static boolean isSupportedParser(String parser) {
+    private static boolean isSupportedParser(String parser, int protocolVersion) {
         return switch (parser) {
             case "brigadier:bool", "brigadier:string", "brigadier:integer",
                     "brigadier:float", "brigadier:long", "brigadier:double",
-                    "minecraft:entity", "minecraft:score_holder", "minecraft:time" -> true;
+                    "minecraft:entity", "minecraft:score_holder" -> true;
+            case "minecraft:time" -> protocolVersion >= 765;
             default -> false;
         };
     }
