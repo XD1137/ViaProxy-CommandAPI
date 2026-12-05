@@ -1,0 +1,5 @@
+name: "ViaProxy-CommandAPI"
+version: "0.1.0-SNAPSHOT"
+author: "XD1137"
+main: "cn.xd1137.viaproxy.commandapi.runtime.CommandApiPlugin"
+min-version: "3.4.14"
