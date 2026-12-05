@@ -11,8 +11,8 @@ The current implementation provides a transport-independent command model, owner
 - Let independent ViaProxy plugins register commands without depending on one another.
 - Keep command definitions independent of ViaProxy connection internals.
 - Support literals, typed arguments, executors, permissions, and dynamic suggestions.
-- Track player sessions across backend/lobby transitions.
-- Preserve backend-provided commands when the Brigadier bridge is implemented.
+- Track player sessions and backend endpoint changes across lobby/backend transitions.
+- Preserve backend-provided commands while adding plugin command roots.
 - Handle plugin disable and player disconnect cleanup.
 
 ## Runtime dependency
@@ -53,9 +53,7 @@ The shared session store is available through `CommandAPI.get().sessions()`. Ses
 
 The runtime plugin now listens for ViaProxy's `ClientLoggedInEvent`. It registers a session using the authenticated GameProfile UUID/name and client protocol version. When the client-side channel closes, the matching session is removed. The close callback checks sender identity so a delayed close from an old connection cannot remove a newer reconnect using the same UUID.
 
-The listener is unregistered when the CommandAPI plugin is disabled. The runtime packet hook refreshes the session's backend identifier whenever the active backend socket address changes. By default this is the socket address string; consumers can map it to configured names:
-
-Consumer plugins can still update the backend field when they have authoritative routing information:
+The listener is unregistered when the CommandAPI plugin is disabled. The runtime packet hook refreshes the session's backend identifier whenever the active backend socket address changes. By default this is the socket address string; consumers can map it to configured names. Consumer plugins can also update the backend field when they have authoritative routing information:
 
 ```java
 CommandAPI api = CommandAPI.get();
@@ -98,9 +96,9 @@ gradle clean build
 ## Current milestones
 
 1. **Command model and registry** — implemented.
-2. **Runtime service and session API** — login registration, disconnect cleanup, and listener teardown implemented; backend/server-switch tracking remains.
+2. **Runtime service and session API** — login registration, disconnect cleanup, listener teardown, and backend endpoint change tracking implemented; logical server aliases can be supplied by consumers.
 3. **Brigadier command-tree synchronization** — protocol-neutral graph model, CommandSpec-to-Brigadier factory, safe index-remapping merger, strict limited-allowlist payload codec, and standard-handler `S2C_COMMANDS` runtime injection implemented; broader parser coverage and real-client compatibility tests remain.
 4. **Command dispatch and completion** — dispatcher, incoming command packet routing, and local tab-completion responses implemented; real client compatibility tests remain.
-5. **Protocol compatibility and lobby/backend transition tests** — not implemented; no real packet-level integration tests yet.
+5. **Protocol compatibility and lobby/backend transition tests** — implementation groundwork is in place, but no real packet-level integration tests have been run yet.
 
 This project remains early development. Command execution and local suggestions are now wired for registered command roots, but real ViaProxy/client testing, parser coverage across popular backend command trees, and lobby/backend transition verification are still required before production use.
