@@ -147,6 +147,50 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void decodesProtocol777RegistryBackedArgumentProperties() {
+        String[] parsers = {
+                "minecraft:resource_or_tag", "minecraft:resource_or_tag_key",
+                "minecraft:resource", "minecraft:resource_key", "minecraft:resource_selector"
+        };
+        byte[] payload = new PayloadWriter().varInt(parsers.length + 1)
+                .node(0, new int[]{1, 2, 3, 4, 5}, null, null, null, null);
+        for (int i = 0; i < parsers.length; i++) {
+            payload.nodeWithParserIdAndProperties(2, new int[0], null,
+                    "registry" + i, 44 + i, "minecraft:item");
+        }
+        payload.varInt(0);
+
+        byte[] encoded = payload.bytes();
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded, 777).orElseThrow();
+        for (int i = 0; i < parsers.length; i++) {
+            BrigadierNode argument = decoded.nodes().get(i + 1);
+            assertEquals(parsers[i], argument.parser());
+            assertArrayEquals(new byte[]{13, 109, 105, 110, 101, 99, 114, 97, 102, 116,
+                    58, 105, 116, 101, 109}, argument.parserProperties());
+        }
+        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 777));
+    }
+
+    @Test
+    void decodesProtocol777NoPropertyParserTypes() {
+        int[] parserIds = {
+                9, 16, 17, 19, 35, 49, 50, 51, 52, 53, 54,
+                55, 56, 57, 58, 59, 60, 61
+        };
+        for (int parserId : parserIds) {
+            byte[] payload = new PayloadWriter()
+                    .varInt(2)
+                    .node(0, new int[]{1}, null, null, null, null)
+                    .nodeWithParserId(2, new int[0], null, "value", parserId)
+                    .varInt(0)
+                    .bytes();
+            BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 777).orElseThrow();
+            assertArrayEquals(payload, BrigadierCommandPacketCodec.encode(decoded, 777),
+                    "parser ID " + parserId);
+        }
+    }
+
+    @Test
     void mapsEveryProtocol777CommandArgumentRegistryId() throws Exception {
         String[] expected = {
                 "brigadier:bool", "brigadier:float", "brigadier:double",
@@ -302,6 +346,13 @@ class BrigadierCommandPacketCodecTest {
             if (redirect != null) varInt(redirect);
             if (name != null) string(name);
             varInt(parserId);
+            return this;
+        }
+
+        PayloadWriter nodeWithParserIdAndProperties(int flags, int[] children, Integer redirect,
+                                                    String name, int parserId, String registry) {
+            nodeWithParserId(flags, children, redirect, name, parserId);
+            string(registry);
             return this;
         }
 
