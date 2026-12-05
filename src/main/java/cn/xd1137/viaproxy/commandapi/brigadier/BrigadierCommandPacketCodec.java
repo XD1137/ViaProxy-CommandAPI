@@ -390,16 +390,6 @@ public final class BrigadierCommandPacketCodec {
             writeBytes(bytes);
         }
 
-        private void writeVarInt(int value) {
-            if (value < 0) throw new IllegalArgumentException("Negative VarInt");
-            do {
-                int part = value & 0x7f;
-                value >>>= 7;
-                if (value != 0) part |= 0x80;
-                out.write(part);
-            } while (value != 0);
-        }
-
         private byte[] toByteArray() { return out.toByteArray(); }
     }
 }
