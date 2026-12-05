@@ -18,8 +18,8 @@ class BrigadierCommandPacketCodecTest {
                 .build();
         BrigadierCommandTree original = BrigadierCommandTreeFactory.create(command, 765);
 
-        byte[] encoded = BrigadierCommandPacketCodec.encode(original);
-        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded).orElseThrow();
+        byte[] encoded = BrigadierCommandPacketCodec.encode(original, 765);
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded, 765).orElseThrow();
 
         assertEquals(original.nodes().size(), decoded.nodes().size());
         assertEquals(original.root().children(), decoded.root().children());
@@ -40,18 +40,18 @@ class BrigadierCommandPacketCodecTest {
                 .varInt(0)
                 .bytes();
 
-        assertTrue(BrigadierCommandPacketCodec.decode(payload).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(payload, 765).isEmpty());
     }
 
     @Test
     void malformedAndTrailingPayloadsAreRejected() {
-        assertTrue(BrigadierCommandPacketCodec.decode(new byte[]{(byte) 0x80}).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(new byte[]{(byte) 0x80}, 765).isEmpty());
 
         BrigadierCommandTree tree = BrigadierCommandTreeFactory.create(
                 CommandSpec.command("hello").build(), 765);
-        byte[] encoded = BrigadierCommandPacketCodec.encode(tree);
+        byte[] encoded = BrigadierCommandPacketCodec.encode(tree, 765);
         byte[] withTrailingByte = java.util.Arrays.copyOf(encoded, encoded.length + 1);
-        assertTrue(BrigadierCommandPacketCodec.decode(withTrailingByte).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(withTrailingByte, 765).isEmpty());
     }
 
     @Test
@@ -63,7 +63,7 @@ class BrigadierCommandPacketCodecTest {
                 .varInt(0)
                 .bytes();
 
-        BrigadierNode argument = BrigadierCommandPacketCodec.decode(payload).orElseThrow().nodes().get(1);
+        BrigadierNode argument = BrigadierCommandPacketCodec.decode(payload, 765).orElseThrow().nodes().get(1);
         assertArrayEquals(new byte[]{3, 1, 0, 0, 0, 10, 0, 0, 0}, argument.parserProperties());
     }
 
