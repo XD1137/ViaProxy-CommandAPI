@@ -88,6 +88,91 @@ public final class CommandDispatcher {
         }
     }
 
+    /**
+     * Returns literal and provider-backed completions for a partial command line.
+     * The input may include the leading slash used by Minecraft tab-completion.
+     */
+    public List<String> suggest(CommandSession session, String input) {
+        if (input == null) return List.of();
+        String commandLine = input.startsWith("/") ? input.substring(1) : input;
+        boolean trailingWhitespace = !commandLine.isEmpty()
+                && Character.isWhitespace(commandLine.charAt(commandLine.length() - 1));
+
+        List<String> tokens;
+        try {
+            tokens = tokenize(commandLine);
+        } catch (IllegalArgumentException exception) {
+            return List.of();
+        }
+
+        String partial = "";
+        if (!trailingWhitespace && !tokens.isEmpty()) {
+            partial = tokens.remove(tokens.size() - 1);
+        }
+
+        if (tokens.isEmpty()) {
+            final String rootPrefix = partial;
+            return registry.commands().stream()
+                    .map(CommandSpec::root)
+                    .filter(root -> root.name().startsWith(rootPrefix))
+                    .filter(root -> allowed(session, root.permission()))
+                    .map(CommandNode::name)
+                    .distinct()
+                    .toList();
+        }
+
+        CommandSpec spec = registry.find(tokens.get(0)).orElse(null);
+        if (spec == null || !allowed(session, spec.root().permission())) return List.of();
+
+        CommandNode current = spec.root();
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (int i = 1; i < tokens.size(); i++) {
+            String token = tokens.get(i);
+            CommandNode next = null;
+            for (CommandNode child : current.children()) {
+                if (child.kind() == CommandNode.Kind.LITERAL && child.name().equals(token)) {
+                    next = child;
+                    break;
+                }
+            }
+            if (next == null) {
+                for (CommandNode child : current.children()) {
+                    if (child.kind() == CommandNode.Kind.ARGUMENT
+                            && valid(child.argumentKind(), token)) {
+                        next = child;
+                        break;
+                    }
+                }
+            }
+            if (next == null || !allowed(session, next.permission())) return List.of();
+            if (next.kind() == CommandNode.Kind.ARGUMENT) {
+                arguments.put(next.name(), token);
+            }
+            current = next;
+        }
+
+        List<String> matches = new ArrayList<>();
+        CommandContext context = new CommandContext(
+                session == null ? null : session.sender(), input, arguments);
+        for (CommandNode child : current.children()) {
+            if (!allowed(session, child.permission())) continue;
+            if (child.kind() == CommandNode.Kind.LITERAL) {
+                if (child.name().startsWith(partial)) matches.add(child.name());
+            } else if (child.suggestions() != null) {
+                try {
+                    for (String candidate : child.suggestions().suggest(context)) {
+                        if (candidate != null && candidate.startsWith(partial)) {
+                            matches.add(candidate);
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // A failing provider must not break other completions or packet forwarding.
+                }
+            }
+        }
+        return matches.stream().distinct().toList();
+    }
+
     private boolean allowed(CommandSession session, String permission) {
         return permission == null || permission.isBlank()
                 || (session != null && permissions.hasPermission(session, permission));
