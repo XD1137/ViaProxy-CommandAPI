@@ -124,9 +124,11 @@ final class CommandTreePacketHandler extends PacketHandler {
             CommandSession session = session();
             if (session == null) return false;
 
-            debug("C2S command received: " + commandLine);
+            String commandRoot = commandLine.substring(1).split("\\s+", 2)[0];
+            debug("C2S command received: root=/" + commandRoot
+                    + ", characters=" + commandLine.length());
             CommandDispatchResult result = CommandAPI.get().dispatcher().dispatch(session, commandLine);
-            debug("C2S command dispatch result: command=" + commandLine + ", result=" + result);
+            debug("C2S command dispatch result: root=/" + commandRoot + ", result=" + result);
             if (result == CommandDispatchResult.UNKNOWN_COMMAND
                     || result == CommandDispatchResult.INCOMPLETE
                     || result == CommandDispatchResult.INVALID_ARGUMENT
