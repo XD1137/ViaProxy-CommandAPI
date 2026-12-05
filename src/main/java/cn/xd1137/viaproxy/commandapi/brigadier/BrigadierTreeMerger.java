@@ -8,7 +8,8 @@ import java.util.Set;
 
 /**
  * Appends plugin command graphs to a backend graph without replacing backend nodes.
- * Node indices and redirect targets in each appended graph are shifted by its offset.
+ * The plugin root node is omitted; all remaining node indices and redirects are
+ * remapped to their positions in the merged graph.
  */
 public final class BrigadierTreeMerger {
     private BrigadierTreeMerger() {
@@ -26,7 +27,9 @@ public final class BrigadierTreeMerger {
 
         for (BrigadierCommandTree pluginTree : pluginTrees) {
             Objects.requireNonNull(pluginTree, "plugin tree");
-            int offset = merged.size();
+            // Each plugin graph's node zero is its root and is not copied.
+            // Source node 1 maps to the current end of the merged node list.
+            int offset = merged.size() - 1;
             for (int child : pluginTree.root().children()) {
                 String name = pluginTree.nodes().get(child).name();
                 if (!rootNames.add(name)) {
