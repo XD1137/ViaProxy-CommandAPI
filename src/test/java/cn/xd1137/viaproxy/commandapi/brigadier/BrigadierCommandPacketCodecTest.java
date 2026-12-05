@@ -33,11 +33,11 @@ class BrigadierCommandPacketCodecTest {
 
     @Test
     void decodesProtocol774NumericParserIdsAndNonZeroRootIndex() {
-        byte[] payload = java.util.HexFormat.of().parseHex(
+        byte[] payload = java.util.HexFormat.of().parseHex((
                 "07 06 00 06 70 6c 61 79 65 72 05 00 01 01 00 03 73 65 74 "
               + "06 00 03 75 72 6c 05 00 01 01 02 03 75 72 6c 05 00 "
               + "05 72 65 73 65 74 05 03 01 03 04 04 73 6b 69 6e 00 01 05 06"
-        );
+        ).replace(" ", ""));
 
         BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 774).orElseThrow();
 
