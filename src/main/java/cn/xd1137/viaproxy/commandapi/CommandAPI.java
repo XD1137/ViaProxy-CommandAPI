@@ -82,6 +82,12 @@ public final class CommandAPI {
         return backendServerResolver.resolve(address);
     }
 
+    /** Checks a command's permission for runtime visibility and execution. */
+    public boolean hasPermission(CommandSession session, String permission) {
+        return permission == null || permission.isBlank()
+                || (session != null && permissionProvider.hasPermission(session, permission));
+    }
+
     /** Creates a dispatcher backed by this API's registry and permission resolver. */
     public CommandDispatcher dispatcher() {
         return new CommandDispatcher(commands, (session, permission) ->
