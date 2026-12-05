@@ -95,10 +95,30 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void decodesAndPreservesRestrictedNodeFlag() {
+        byte[] payload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .node(0x21, new int[0], null, "restricted", null, null)
+                .varInt(0)
+                .bytes();
+
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 777).orElseThrow();
+        BrigadierNode restricted = decoded.nodes().get(1);
+        assertEquals("restricted", restricted.name());
+        assertTrue(restricted.restricted());
+
+        byte[] encoded = BrigadierCommandPacketCodec.encode(decoded, 777);
+        assertArrayEquals(payload, encoded);
+        assertTrue(BrigadierCommandPacketCodec.decode(encoded, 777).orElseThrow()
+                .nodes().get(1).restricted());
+    }
+
+    @Test
     void rejectsInvalidNodeMetadata() {
         byte[] reservedFlags = new PayloadWriter()
                 .varInt(1)
-                .node(0x20, new int[0], null, null, null, null)
+                .node(0x40, new int[0], null, null, null, null)
                 .varInt(0)
                 .bytes();
         byte[] reservedNodeType = new PayloadWriter()
