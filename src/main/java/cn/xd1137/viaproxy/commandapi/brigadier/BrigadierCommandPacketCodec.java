@@ -129,6 +129,18 @@ public final class BrigadierCommandPacketCodec {
         int start = in.position();
         switch (parser) {
             case "brigadier:bool" -> { }
+            case "minecraft:game_profile", "minecraft:block_pos", "minecraft:vec3",
+                    "minecraft:vec2", "minecraft:block_state", "minecraft:block_predicate",
+                    "minecraft:item_stack", "minecraft:item_predicate", "minecraft:color",
+                    "minecraft:component", "minecraft:message", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective",
+                    "minecraft:objective_criteria", "minecraft:operation", "minecraft:particle",
+                    "minecraft:angle", "minecraft:rotation", "minecraft:scoreboard_slot",
+                    "minecraft:swizzle", "minecraft:team", "minecraft:item_slot",
+                    "minecraft:resource_location", "minecraft:function", "minecraft:entity_anchor",
+                    "minecraft:int_range", "minecraft:float_range", "minecraft:dimension",
+                    "minecraft:gamemode", "minecraft:uuid", "minecraft:mob_effect",
+                    "minecraft:entity_summon", "minecraft:nbt_path" -> { }
             case "brigadier:string" -> {
                 int mode = in.readVarInt();
                 if (mode < 0 || mode > 2) throw new IllegalArgumentException("Invalid string mode");
@@ -155,7 +167,19 @@ public final class BrigadierCommandPacketCodec {
         return switch (parser) {
             case "brigadier:bool", "brigadier:string", "brigadier:integer",
                     "brigadier:float", "brigadier:long", "brigadier:double",
-                    "minecraft:entity", "minecraft:score_holder" -> true;
+                    "minecraft:entity", "minecraft:score_holder",
+                    "minecraft:game_profile", "minecraft:block_pos", "minecraft:vec3",
+                    "minecraft:vec2", "minecraft:block_state", "minecraft:block_predicate",
+                    "minecraft:item_stack", "minecraft:item_predicate", "minecraft:color",
+                    "minecraft:component", "minecraft:message", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective",
+                    "minecraft:objective_criteria", "minecraft:operation", "minecraft:particle",
+                    "minecraft:angle", "minecraft:rotation", "minecraft:scoreboard_slot",
+                    "minecraft:swizzle", "minecraft:team", "minecraft:item_slot",
+                    "minecraft:resource_location", "minecraft:function", "minecraft:entity_anchor",
+                    "minecraft:int_range", "minecraft:float_range", "minecraft:dimension",
+                    "minecraft:gamemode", "minecraft:uuid", "minecraft:mob_effect",
+                    "minecraft:entity_summon", "minecraft:nbt_path" -> true;
             case "minecraft:time" -> protocolVersion >= 765;
             default -> false;
         };
