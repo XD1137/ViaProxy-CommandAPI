@@ -41,7 +41,7 @@ class BrigadierTreeMergerTest {
         assertEquals("music", merged.nodes().get(2).name());
         assertEquals(List.of(3), merged.nodes().get(2).children());
         assertEquals("track", merged.nodes().get(3).name());
-        assertArrayEquals(new byte[]{2}, merged.nodes().get(4).parserProperties());
+        assertArrayEquals(new byte[]{2}, merged.nodes().get(3).parserProperties());
     }
 
     @Test
