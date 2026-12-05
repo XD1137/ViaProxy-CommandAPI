@@ -13,9 +13,11 @@ public final class CommandAPI {
     private static volatile CommandAPI instance;
 
     private final CommandRegistry commands;
+    private final SessionManager sessions;
 
-    private CommandAPI(CommandRegistry commands) {
+    private CommandAPI(CommandRegistry commands, SessionManager sessions) {
         this.commands = Objects.requireNonNull(commands, "commands");
+        this.sessions = Objects.requireNonNull(sessions, "sessions");
     }
 
     /** Called by the runtime plugin during enable. */
@@ -23,7 +25,7 @@ public final class CommandAPI {
         if (instance != null) {
             throw new IllegalStateException("ViaProxy CommandAPI is already initialized");
         }
-        instance = new CommandAPI(new SimpleCommandRegistry());
+        instance = new CommandAPI(new SimpleCommandRegistry(), new InMemorySessionManager());
         return instance;
     }
 
@@ -37,12 +39,20 @@ public final class CommandAPI {
         return current;
     }
 
-    /** Shuts down the runtime service and clears registrations. */
+    /** Shuts down the runtime service and clears transient player sessions. */
     public static synchronized void shutdown() {
-        instance = null;
+        if (instance != null) {
+            instance.sessions.clear();
+            instance = null;
+        }
     }
 
     public CommandRegistry commands() {
         return commands;
+    }
+
+    /** Shared player-session store for dependent plugins. */
+    public SessionManager sessions() {
+        return sessions;
     }
 }
