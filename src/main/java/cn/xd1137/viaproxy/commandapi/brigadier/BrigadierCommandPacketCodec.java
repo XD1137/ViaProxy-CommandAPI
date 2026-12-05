@@ -484,8 +484,8 @@ public final class BrigadierCommandPacketCodec {
                     "minecraft:vec3", "minecraft:vec2", "minecraft:block_state",
                     "minecraft:block_predicate", "minecraft:item_stack", "minecraft:item_predicate",
                     "minecraft:team_color", "minecraft:hex_color", "minecraft:component",
-                    "minecraft:style", "minecraft:message", "minecraft:nbt_tag",
-                    "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
+                    "minecraft:style", "minecraft:message", "minecraft:color", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
                     "minecraft:operation", "minecraft:particle", "minecraft:angle", "minecraft:rotation",
                     "minecraft:scoreboard_slot", "minecraft:swizzle", "minecraft:team",
                     "minecraft:item_slot", "minecraft:item_slots", "minecraft:resource_location",
@@ -495,7 +495,8 @@ public final class BrigadierCommandPacketCodec {
                     "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier",
                     "minecraft:context_float_provider", "minecraft:context_int_provider",
                     "minecraft:slot_source", "minecraft:dialog", "minecraft:feature",
-                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:nbt_path" -> { }
+                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:mob_effect",
+                    "minecraft:entity_summon", "minecraft:nbt_path" -> { }
             case "brigadier:string" -> {
                 int mode = in.readVarInt();
                 if (mode < 0 || mode > 2) throw new IllegalArgumentException("Invalid string mode");
@@ -531,8 +532,8 @@ public final class BrigadierCommandPacketCodec {
                     "minecraft:vec3", "minecraft:vec2", "minecraft:block_state",
                     "minecraft:block_predicate", "minecraft:item_stack", "minecraft:item_predicate",
                     "minecraft:team_color", "minecraft:hex_color", "minecraft:component",
-                    "minecraft:style", "minecraft:message", "minecraft:nbt_tag",
-                    "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
+                    "minecraft:style", "minecraft:message", "minecraft:color", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
                     "minecraft:operation", "minecraft:particle", "minecraft:angle", "minecraft:rotation",
                     "minecraft:scoreboard_slot", "minecraft:swizzle", "minecraft:team",
                     "minecraft:item_slot", "minecraft:item_slots", "minecraft:resource_location",
@@ -544,7 +545,8 @@ public final class BrigadierCommandPacketCodec {
                     "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier",
                     "minecraft:context_float_provider", "minecraft:context_int_provider",
                     "minecraft:slot_source", "minecraft:dialog", "minecraft:feature",
-                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:nbt_path" -> true;
+                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:mob_effect",
+                    "minecraft:entity_summon", "minecraft:nbt_path" -> true;
             case "minecraft:time" -> protocolVersion >= 765;
             default -> false;
         };
