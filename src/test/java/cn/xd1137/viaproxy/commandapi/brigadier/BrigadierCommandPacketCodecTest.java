@@ -114,6 +114,75 @@ class BrigadierCommandPacketCodecTest {
                 .nodes().get(1).restricted());
     }
 
+
+    @Test
+    void decodesProtocol777MessageParserId20() {
+        byte[] payload = new PayloadWriter()
+                .varInt(2)
+                .node(0, new int[]{1}, null, null, null, null)
+                .nodeWithParserId(2, new int[0], null, "action", 20)
+                .varInt(0)
+                .bytes();
+
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 777).orElseThrow();
+
+        assertEquals("action", decoded.nodes().get(1).name());
+        assertEquals("minecraft:message", decoded.nodes().get(1).parser());
+        assertArrayEquals(payload, BrigadierCommandPacketCodec.encode(decoded, 777));
+    }
+
+    @Test
+    void protocol777UsesItsOwnRegistryForPluginStringArguments() {
+        CommandSpec command = CommandSpec.command("music")
+                .argument("track", ArgumentKind.STRING, track -> track.executes(context -> { }))
+                .build();
+        BrigadierCommandTree pluginTree = BrigadierCommandTreeFactory.create(command, 765);
+
+        byte[] encoded = BrigadierCommandPacketCodec.encode(pluginTree, 777);
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(encoded, 777).orElseThrow();
+
+        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
+        assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
+        assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 777));
+    }
+
+    @Test
+    void mapsEveryProtocol777CommandArgumentRegistryId() throws Exception {
+        String[] expected = {
+                "brigadier:bool", "brigadier:float", "brigadier:double",
+                "brigadier:integer", "brigadier:long", "brigadier:string",
+                "minecraft:entity", "minecraft:game_profile", "minecraft:block_pos",
+                "minecraft:column_pos", "minecraft:vec3", "minecraft:vec2",
+                "minecraft:block_state", "minecraft:block_predicate", "minecraft:item_stack",
+                "minecraft:item_predicate", "minecraft:team_color", "minecraft:hex_color",
+                "minecraft:component", "minecraft:style", "minecraft:message",
+                "minecraft:nbt_compound_tag", "minecraft:nbt_tag", "minecraft:nbt_path",
+                "minecraft:objective", "minecraft:objective_criteria", "minecraft:operation",
+                "minecraft:particle", "minecraft:angle", "minecraft:rotation",
+                "minecraft:scoreboard_slot", "minecraft:score_holder", "minecraft:swizzle",
+                "minecraft:team", "minecraft:item_slot", "minecraft:item_slots",
+                "minecraft:resource_location", "minecraft:function", "minecraft:entity_anchor",
+                "minecraft:int_range", "minecraft:float_range", "minecraft:dimension",
+                "minecraft:gamemode", "minecraft:time", "minecraft:resource_or_tag",
+                "minecraft:resource_or_tag_key", "minecraft:resource", "minecraft:resource_key",
+                "minecraft:resource_selector", "minecraft:template_mirror",
+                "minecraft:template_rotation", "minecraft:heightmap", "minecraft:loot_table",
+                "minecraft:loot_predicate", "minecraft:loot_modifier",
+                "minecraft:context_float_provider", "minecraft:context_int_provider",
+                "minecraft:slot_source", "minecraft:dialog", "minecraft:feature",
+                "minecraft:swing_animation", "minecraft:uuid"
+        };
+
+        java.lang.reflect.Method lookup = BrigadierCommandPacketCodec.class
+                .getDeclaredMethod("parserIdentifier", int.class, int.class);
+        lookup.setAccessible(true);
+
+        for (int id = 0; id < expected.length; id++) {
+            assertEquals(expected[id], lookup.invoke(null, id, 777), "parser registry ID " + id);
+        }
+        assertNull(lookup.invoke(null, expected.length, 777));
+    }
+
     @Test
     void rejectsInvalidNodeMetadata() {
         byte[] reservedFlags = new PayloadWriter()
@@ -222,6 +291,17 @@ class BrigadierCommandPacketCodecTest {
                 string(parser);
                 if (properties != null) out.writeBytes(properties);
             }
+            return this;
+        }
+
+        PayloadWriter nodeWithParserId(int flags, int[] children, Integer redirect,
+                                       String name, int parserId) {
+            out.write(flags);
+            varInt(children.length);
+            for (int child : children) varInt(child);
+            if (redirect != null) varInt(redirect);
+            if (name != null) string(name);
+            varInt(parserId);
             return this;
         }
 
