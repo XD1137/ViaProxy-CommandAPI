@@ -334,13 +334,10 @@ public final class BrigadierCommandPacketCodec {
     private static int parserId(String parser, int protocolVersion) {
         if (protocolVersion >= 777) {
             return switch (parser) {
+                // Only ID 20 has been confirmed in the protocol 777 registry.
+                // Do not reuse the 1.19-26.1 IDs: an incorrect ID corrupts the
+                // merged command tree, and unknown layouts must fail closed.
                 case "minecraft:message" -> 20;
-                case "brigadier:bool" -> 0;
-                case "brigadier:float" -> 1;
-                case "brigadier:double" -> 2;
-                case "brigadier:integer" -> 3;
-                case "brigadier:long" -> 4;
-                case "brigadier:string" -> 5;
                 default -> -1;
             };
         }
