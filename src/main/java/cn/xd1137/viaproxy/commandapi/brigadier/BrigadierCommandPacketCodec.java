@@ -32,6 +32,7 @@ public final class BrigadierCommandPacketCodec {
             List<BrigadierNode> nodes = new ArrayList<>(count);
             for (int i = 0; i < count; i++) {
                 int flags = in.readUnsignedByte();
+                if ((flags & ~0x1f) != 0) return Optional.empty();
                 int nodeType = flags & 0x03;
                 if (nodeType > 2) return Optional.empty();
 
