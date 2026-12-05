@@ -307,13 +307,76 @@ public final class BrigadierCommandPacketCodec {
      * protocol range. Unknown IDs are rejected because parser properties
      * are not length-prefixed.
      */
+    /**
+     * Protocol 777 (Java 26.3) command_argument_type registry.
+     * IDs are taken from the 26.3 built-in registry; do not reuse the older
+     * protocol 775 table because several entries were inserted and shifted.
+     */
     private static String parserIdentifier(int id, int protocolVersion) {
-        // Protocol 777 (Java 26.3) has its own command_argument_type registry.
-        // This is not a continuation of the 26.1 (protocol 775) ID table.
-        // Confirmed by the 26.3 registry dump: minecraft:message = 20.
         if (protocolVersion >= 777) {
             return switch (id) {
+                case 0 -> "brigadier:bool";
+                case 1 -> "brigadier:float";
+                case 2 -> "brigadier:double";
+                case 3 -> "brigadier:integer";
+                case 4 -> "brigadier:long";
+                case 5 -> "brigadier:string";
+                case 6 -> "minecraft:entity";
+                case 7 -> "minecraft:game_profile";
+                case 8 -> "minecraft:block_pos";
+                case 9 -> "minecraft:column_pos";
+                case 10 -> "minecraft:vec3";
+                case 11 -> "minecraft:vec2";
+                case 12 -> "minecraft:block_state";
+                case 13 -> "minecraft:block_predicate";
+                case 14 -> "minecraft:item_stack";
+                case 15 -> "minecraft:item_predicate";
+                case 16 -> "minecraft:team_color";
+                case 17 -> "minecraft:hex_color";
+                case 18 -> "minecraft:component";
+                case 19 -> "minecraft:style";
                 case 20 -> "minecraft:message";
+                case 21 -> "minecraft:nbt_compound_tag";
+                case 22 -> "minecraft:nbt_tag";
+                case 23 -> "minecraft:nbt_path";
+                case 24 -> "minecraft:objective";
+                case 25 -> "minecraft:objective_criteria";
+                case 26 -> "minecraft:operation";
+                case 27 -> "minecraft:particle";
+                case 28 -> "minecraft:angle";
+                case 29 -> "minecraft:rotation";
+                case 30 -> "minecraft:scoreboard_slot";
+                case 31 -> "minecraft:score_holder";
+                case 32 -> "minecraft:swizzle";
+                case 33 -> "minecraft:team";
+                case 34 -> "minecraft:item_slot";
+                case 35 -> "minecraft:item_slots";
+                case 36 -> "minecraft:resource_location";
+                case 37 -> "minecraft:function";
+                case 38 -> "minecraft:entity_anchor";
+                case 39 -> "minecraft:int_range";
+                case 40 -> "minecraft:float_range";
+                case 41 -> "minecraft:dimension";
+                case 42 -> "minecraft:gamemode";
+                case 43 -> "minecraft:time";
+                case 44 -> "minecraft:resource_or_tag";
+                case 45 -> "minecraft:resource_or_tag_key";
+                case 46 -> "minecraft:resource";
+                case 47 -> "minecraft:resource_key";
+                case 48 -> "minecraft:resource_selector";
+                case 49 -> "minecraft:template_mirror";
+                case 50 -> "minecraft:template_rotation";
+                case 51 -> "minecraft:heightmap";
+                case 52 -> "minecraft:loot_table";
+                case 53 -> "minecraft:loot_predicate";
+                case 54 -> "minecraft:loot_modifier";
+                case 55 -> "minecraft:context_float_provider";
+                case 56 -> "minecraft:context_int_provider";
+                case 57 -> "minecraft:slot_source";
+                case 58 -> "minecraft:dialog";
+                case 59 -> "minecraft:feature";
+                case 60 -> "minecraft:swing_animation";
+                case 61 -> "minecraft:uuid";
                 default -> null;
             };
         }
@@ -334,10 +397,68 @@ public final class BrigadierCommandPacketCodec {
     private static int parserId(String parser, int protocolVersion) {
         if (protocolVersion >= 777) {
             return switch (parser) {
-                // Only ID 20 has been confirmed in the protocol 777 registry.
-                // Do not reuse the 1.19-26.1 IDs: an incorrect ID corrupts the
-                // merged command tree, and unknown layouts must fail closed.
+                case "brigadier:bool" -> 0;
+                case "brigadier:float" -> 1;
+                case "brigadier:double" -> 2;
+                case "brigadier:integer" -> 3;
+                case "brigadier:long" -> 4;
+                case "brigadier:string" -> 5;
+                case "minecraft:entity" -> 6;
+                case "minecraft:game_profile" -> 7;
+                case "minecraft:block_pos" -> 8;
+                case "minecraft:column_pos" -> 9;
+                case "minecraft:vec3" -> 10;
+                case "minecraft:vec2" -> 11;
+                case "minecraft:block_state" -> 12;
+                case "minecraft:block_predicate" -> 13;
+                case "minecraft:item_stack" -> 14;
+                case "minecraft:item_predicate" -> 15;
+                case "minecraft:team_color" -> 16;
+                case "minecraft:hex_color" -> 17;
+                case "minecraft:component" -> 18;
+                case "minecraft:style" -> 19;
                 case "minecraft:message" -> 20;
+                case "minecraft:nbt_compound_tag" -> 21;
+                case "minecraft:nbt_tag" -> 22;
+                case "minecraft:nbt_path" -> 23;
+                case "minecraft:objective" -> 24;
+                case "minecraft:objective_criteria" -> 25;
+                case "minecraft:operation" -> 26;
+                case "minecraft:particle" -> 27;
+                case "minecraft:angle" -> 28;
+                case "minecraft:rotation" -> 29;
+                case "minecraft:scoreboard_slot" -> 30;
+                case "minecraft:score_holder" -> 31;
+                case "minecraft:swizzle" -> 32;
+                case "minecraft:team" -> 33;
+                case "minecraft:item_slot" -> 34;
+                case "minecraft:item_slots" -> 35;
+                case "minecraft:resource_location" -> 36;
+                case "minecraft:function" -> 37;
+                case "minecraft:entity_anchor" -> 38;
+                case "minecraft:int_range" -> 39;
+                case "minecraft:float_range" -> 40;
+                case "minecraft:dimension" -> 41;
+                case "minecraft:gamemode" -> 42;
+                case "minecraft:time" -> 43;
+                case "minecraft:resource_or_tag" -> 44;
+                case "minecraft:resource_or_tag_key" -> 45;
+                case "minecraft:resource" -> 46;
+                case "minecraft:resource_key" -> 47;
+                case "minecraft:resource_selector" -> 48;
+                case "minecraft:template_mirror" -> 49;
+                case "minecraft:template_rotation" -> 50;
+                case "minecraft:heightmap" -> 51;
+                case "minecraft:loot_table" -> 52;
+                case "minecraft:loot_predicate" -> 53;
+                case "minecraft:loot_modifier" -> 54;
+                case "minecraft:context_float_provider" -> 55;
+                case "minecraft:context_int_provider" -> 56;
+                case "minecraft:slot_source" -> 57;
+                case "minecraft:dialog" -> 58;
+                case "minecraft:feature" -> 59;
+                case "minecraft:swing_animation" -> 60;
+                case "minecraft:uuid" -> 61;
                 default -> -1;
             };
         }
