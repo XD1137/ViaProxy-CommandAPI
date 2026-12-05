@@ -101,12 +101,18 @@ final class CommandTreePacketHandler extends PacketHandler {
             if (session == null) return false;
 
             CommandDispatchResult result = CommandAPI.get().dispatcher().dispatch(session, commandLine);
+            if (result == CommandDispatchResult.UNKNOWN_COMMAND
+                    || result == CommandDispatchResult.INCOMPLETE
+                    || result == CommandDispatchResult.NO_EXECUTOR) {
+                // A root may intentionally expose a subcommand for another
+                // packet handler/plugin. Leave unhandled branches in the chain.
+                return false;
+            }
             if (result != CommandDispatchResult.EXECUTED) {
                 System.err.println("[ViaProxy-CommandAPI] Command " + commandLine
                         + " was not executed: " + result);
             }
-            // A registered plugin command must not leak to the backend, even on
-            // permission denial or executor failure.
+            // Consume plugin-owned branches, including permission and execution failures.
             return true;
         } catch (RuntimeException exception) {
             // Malformed packet: leave it untouched for ViaProxy/backend handling.
