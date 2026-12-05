@@ -53,12 +53,15 @@ The shared session store is available through `CommandAPI.get().sessions()`. Ses
 
 The runtime plugin now listens for ViaProxy's `ClientLoggedInEvent`. It registers a session using the authenticated GameProfile UUID/name and client protocol version. When the client-side channel closes, the matching session is removed. The close callback checks sender identity so a delayed close from an old connection cannot remove a newer reconnect using the same UUID.
 
-The listener is unregistered when the CommandAPI plugin is disabled. Backend names remain unset: the login event does not identify the backend, and ViaProxy's server-id hash is not treated as a server name.
+The listener is unregistered when the CommandAPI plugin is disabled. The runtime packet hook refreshes the session's backend identifier whenever the active backend socket address changes. By default this is the socket address string; consumers can map it to configured names:
 
 Consumer plugins can still update the backend field when they have authoritative routing information:
 
 ```java
-SessionManager sessions = CommandAPI.get().sessions();
+CommandAPI api = CommandAPI.get();
+api.setBackendServerResolver(address -> backendConfig.nameFor(address));
+
+SessionManager sessions = api.sessions();
 sessions.updateBackendServer(playerUuid, "survival");
 ```
 
