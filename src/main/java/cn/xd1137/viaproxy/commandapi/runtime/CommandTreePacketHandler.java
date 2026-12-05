@@ -8,7 +8,6 @@ import cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandTreeFactory;
 import io.netty.channel.ChannelFutureListener;
 import net.raphimc.netminecraft.constants.ConnectionState;
 import net.raphimc.netminecraft.constants.MCPackets;
-import net.raphimc.netminecraft.constants.PacketDirection;
 import net.raphimc.netminecraft.packet.Packet;
 import net.raphimc.netminecraft.packet.UnknownPacket;
 import net.raphimc.viaproxy.proxy.packethandler.PacketHandler;
