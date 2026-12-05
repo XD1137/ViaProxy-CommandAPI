@@ -89,7 +89,9 @@ public final class BrigadierCommandPacketCodec {
             for (nodeIndex = 0; nodeIndex < count; nodeIndex++) {
                 int nodeStart = in.position();
                 int flags = in.readUnsignedByte();
-                if ((flags & ~0x1f) != 0) {
+                // 0x20 is the vanilla "restricted" command-node flag (protocol 759+).
+                // Only the upper two bits remain reserved.
+                if ((flags & ~0x3f) != 0) {
                     decodeFailure(payload, protocolVersion,
                             "reserved node flag bits set: flags=0x" + Integer.toHexString(flags),
                             nodeIndex, nodeStart);
@@ -169,7 +171,7 @@ public final class BrigadierCommandPacketCodec {
                             default -> BrigadierNode.Kind.ARGUMENT;
                         },
                         name, children, redirect, parser, properties, suggestions,
-                        (flags & 0x04) != 0));
+                        (flags & 0x04) != 0, (flags & 0x20) != 0));
             }
 
             int rootOffset = in.position();
@@ -235,7 +237,8 @@ public final class BrigadierCommandPacketCodec {
             };
             int flags = type | (node.executable() ? 0x04 : 0)
                     | (node.redirect() != null ? 0x08 : 0)
-                    | (node.suggestionProvider() != null ? 0x10 : 0);
+                    | (node.suggestionProvider() != null ? 0x10 : 0)
+                    | (node.restricted() ? 0x20 : 0);
             out.writeByte(flags);
             out.writeVarInt(node.children().size());
             for (int child : node.children()) out.writeVarInt(child);
@@ -286,7 +289,8 @@ public final class BrigadierCommandPacketCodec {
             List<Integer> children = node.children().stream().map(index -> remap[index]).toList();
             Integer redirect = node.redirect() == null ? null : remap[node.redirect()];
             normalized.add(new BrigadierNode(node.kind(), node.name(), children, redirect,
-                    node.parser(), node.parserProperties(), node.suggestionProvider(), node.executable()));
+                    node.parser(), node.parserProperties(), node.suggestionProvider(),
+                    node.executable(), node.restricted()));
         }
         return normalized;
     }
