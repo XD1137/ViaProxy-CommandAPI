@@ -1,30 +1,39 @@
 # ViaProxy-CommandAPI
 
-A shared command API for ViaProxy extensions.
-
-The goal is to let independent ViaProxy plugins register Brigadier-style commands through one consistent API while preserving commands supplied by the backend and other extensions.
-
-## Project status
+A shared command API for independent ViaProxy plugins.
 
 **Early development — not ready for production use.**
 
-The first milestone contains a transport-independent command definition model and an owner-aware, thread-safe in-memory registry. The ViaProxy packet bridge, client command-tree synchronization, plugin-to-plugin service discovery, and protocol-version compatibility are not implemented yet.
+The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service entry point, and a transport-neutral player-session store. It does **not** yet synchronize commands to Minecraft clients or dispatch client command packets.
 
 ## Design goals
 
-- Register commands and nested subcommands from independent extensions.
-- Support typed arguments and dynamic suggestions.
-- Keep command execution separate from packet transport.
-- Preserve backend command trees and unrelated plugin commands.
-- Handle reconnects, lobby/backend transitions, and permission changes.
-- Avoid requiring NekoGate, MusicPlay, or Login-Hall as dependencies.
+- Let independent ViaProxy plugins register commands without depending on one another.
+- Keep command definitions independent of ViaProxy connection internals.
+- Support literals, typed arguments, executors, permissions, and dynamic suggestions.
+- Track player sessions across backend/lobby transitions.
+- Preserve backend-provided commands when the Brigadier bridge is implemented.
+- Handle plugin disable and player disconnect cleanup.
 
-## Current API example
+## Runtime dependency
+
+Install `ViaProxy-CommandAPI.jar` into ViaProxy's `plugins` directory.
+
+Consumer plugins must declare the API plugin as their ViaProxy dependency:
+
+```yaml
+depends:
+  - "ViaProxy-CommandAPI"
+```
+
+ViaProxy 3.4.14 loads dependency plugins before enabling consumers and connects the consumer plugin class loader to its dependency class loader. This allows consumer plugins to access the shared API class and singleton.
+
+## Registering a command
 
 ```java
-CommandRegistry registry = new SimpleCommandRegistry();
+CommandAPI api = CommandAPI.get();
 
-registry.register("MusicPlay",
+api.commands().register("MusicPlay",
     CommandSpec.command("music")
         .literal("play", play -> play
             .argument("song", ArgumentKind.WORD, song -> song
@@ -36,26 +45,38 @@ registry.register("MusicPlay",
         .build());
 ```
 
-The owner id is used for safe cleanup when an extension is disabled. Duplicate root names are rejected instead of silently replacing another plugin's command.
+The owner id is used for safe cleanup when a consumer plugin is disabled. Duplicate root names are rejected instead of silently replacing another plugin's command.
 
-## Compatibility target
+## Player sessions
 
-- ViaProxy 3.4.x
-- Java 17 bytecode target
-- Build using JDK 17 or newer
+The shared session store is available through `CommandAPI.get().sessions()`. Sessions contain a UUID, username, opaque sender reference, optional backend name, protocol version, and join timestamp.
 
-## Development
+```java
+SessionManager sessions = CommandAPI.get().sessions();
+sessions.register(new CommandSession(
+    playerUuid, playerName, sender, "lobby", protocolVersion, System.currentTimeMillis()
+));
 
-```powershell
+sessions.updateBackendServer(playerUuid, "survival");
+sessions.unregister(playerUuid);
+```
+
+The session API is currently an in-memory abstraction. Automatic ViaProxy connect/disconnect and server-switch event wiring is not implemented yet.
+
+## Build
+
+Requires JDK 17.
+
+```bash
 gradle clean build
 ```
 
-## Planned milestones
+## Current milestones
 
-1. **Command model and registry** — in progress.
-2. ViaProxy runtime integration and service discovery.
-3. Brigadier command-tree merge and synchronization.
-4. Command packet dispatch and suggestions.
-5. Migration examples for NekoGate and MusicPlay.
+1. **Command model and registry** — implemented.
+2. **Runtime service and session API** — implemented as an API skeleton; automatic lifecycle integration remains.
+3. **Brigadier command-tree merge and synchronization** — not implemented.
+4. **Command packet dispatch and suggestions** — not implemented.
+5. **Protocol compatibility and lobby/backend transition tests** — not implemented.
 
-No command-tree packet behavior is considered validated until it has been tested in a real ViaProxy session with both lobby and backend transitions.
+This project deliberately does not claim that registered commands are usable in-game until the packet bridge and real ViaProxy integration tests are complete.
