@@ -480,17 +480,22 @@ public final class BrigadierCommandPacketCodec {
         int start = in.position();
         switch (parser) {
             case "brigadier:bool" -> { }
-            case "minecraft:game_profile", "minecraft:block_pos", "minecraft:vec3",
-                    "minecraft:vec2", "minecraft:block_state", "minecraft:block_predicate",
-                    "minecraft:item_stack", "minecraft:item_predicate", "minecraft:color",
-                    "minecraft:component", "minecraft:message", "minecraft:nbt",
-                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective",
-                    "minecraft:objective_criteria", "minecraft:operation", "minecraft:particle",
-                    "minecraft:angle", "minecraft:rotation", "minecraft:scoreboard_slot",
-                    "minecraft:swizzle", "minecraft:team", "minecraft:item_slot",
-                    "minecraft:resource_location", "minecraft:function", "minecraft:entity_anchor",
-                    "minecraft:int_range", "minecraft:float_range", "minecraft:dimension",
-                    "minecraft:gamemode", "minecraft:uuid", "minecraft:mob_effect",
+            case "minecraft:game_profile", "minecraft:block_pos", "minecraft:column_pos",
+                    "minecraft:vec3", "minecraft:vec2", "minecraft:block_state",
+                    "minecraft:block_predicate", "minecraft:item_stack", "minecraft:item_predicate",
+                    "minecraft:team_color", "minecraft:hex_color", "minecraft:component",
+                    "minecraft:style", "minecraft:message", "minecraft:color", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
+                    "minecraft:operation", "minecraft:particle", "minecraft:angle", "minecraft:rotation",
+                    "minecraft:scoreboard_slot", "minecraft:swizzle", "minecraft:team",
+                    "minecraft:item_slot", "minecraft:item_slots", "minecraft:resource_location",
+                    "minecraft:function", "minecraft:entity_anchor", "minecraft:int_range",
+                    "minecraft:float_range", "minecraft:dimension", "minecraft:gamemode",
+                    "minecraft:template_mirror", "minecraft:template_rotation", "minecraft:heightmap",
+                    "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier",
+                    "minecraft:context_float_provider", "minecraft:context_int_provider",
+                    "minecraft:slot_source", "minecraft:dialog", "minecraft:feature",
+                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:mob_effect",
                     "minecraft:entity_summon", "minecraft:nbt_path" -> { }
             case "brigadier:string" -> {
                 int mode = in.readVarInt();
@@ -508,6 +513,10 @@ public final class BrigadierCommandPacketCodec {
                 if ((flags & 0x02) != 0) in.skip(width);
             }
             case "minecraft:entity", "minecraft:score_holder" -> in.skip(1);
+            // Registry-backed command arguments serialize their registry key as an Identifier.
+            case "minecraft:resource_or_tag", "minecraft:resource_or_tag_key",
+                    "minecraft:resource", "minecraft:resource_key",
+                    "minecraft:resource_selector" -> in.readString();
             case "minecraft:time" -> { if (protocolVersion < 765) return null; in.skip(4); }
             default -> { return null; }
         }
@@ -519,17 +528,24 @@ public final class BrigadierCommandPacketCodec {
             case "brigadier:bool", "brigadier:string", "brigadier:integer",
                     "brigadier:float", "brigadier:long", "brigadier:double",
                     "minecraft:entity", "minecraft:score_holder",
-                    "minecraft:game_profile", "minecraft:block_pos", "minecraft:vec3",
-                    "minecraft:vec2", "minecraft:block_state", "minecraft:block_predicate",
-                    "minecraft:item_stack", "minecraft:item_predicate", "minecraft:color",
-                    "minecraft:component", "minecraft:message", "minecraft:nbt",
-                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective",
-                    "minecraft:objective_criteria", "minecraft:operation", "minecraft:particle",
-                    "minecraft:angle", "minecraft:rotation", "minecraft:scoreboard_slot",
-                    "minecraft:swizzle", "minecraft:team", "minecraft:item_slot",
-                    "minecraft:resource_location", "minecraft:function", "minecraft:entity_anchor",
-                    "minecraft:int_range", "minecraft:float_range", "minecraft:dimension",
-                    "minecraft:gamemode", "minecraft:uuid", "minecraft:mob_effect",
+                    "minecraft:game_profile", "minecraft:block_pos", "minecraft:column_pos",
+                    "minecraft:vec3", "minecraft:vec2", "minecraft:block_state",
+                    "minecraft:block_predicate", "minecraft:item_stack", "minecraft:item_predicate",
+                    "minecraft:team_color", "minecraft:hex_color", "minecraft:component",
+                    "minecraft:style", "minecraft:message", "minecraft:color", "minecraft:nbt",
+                    "minecraft:nbt_tag", "minecraft:nbt_compound_tag", "minecraft:objective", "minecraft:objective_criteria",
+                    "minecraft:operation", "minecraft:particle", "minecraft:angle", "minecraft:rotation",
+                    "minecraft:scoreboard_slot", "minecraft:swizzle", "minecraft:team",
+                    "minecraft:item_slot", "minecraft:item_slots", "minecraft:resource_location",
+                    "minecraft:function", "minecraft:entity_anchor", "minecraft:int_range",
+                    "minecraft:float_range", "minecraft:dimension", "minecraft:gamemode",
+                    "minecraft:resource_or_tag", "minecraft:resource_or_tag_key",
+                    "minecraft:resource", "minecraft:resource_key", "minecraft:resource_selector",
+                    "minecraft:template_mirror", "minecraft:template_rotation", "minecraft:heightmap",
+                    "minecraft:loot_table", "minecraft:loot_predicate", "minecraft:loot_modifier",
+                    "minecraft:context_float_provider", "minecraft:context_int_provider",
+                    "minecraft:slot_source", "minecraft:dialog", "minecraft:feature",
+                    "minecraft:swing_animation", "minecraft:uuid", "minecraft:mob_effect",
                     "minecraft:entity_summon", "minecraft:nbt_path" -> true;
             case "minecraft:time" -> protocolVersion >= 765;
             default -> false;
