@@ -1,5 +1,6 @@
 package cn.xd1137.viaproxy.commandapi;
 
+import java.net.SocketAddress;
 import java.util.Objects;
 
 /**
@@ -15,6 +16,8 @@ public final class CommandAPI {
     private final CommandRegistry commands;
     private final SessionManager sessions;
     private volatile PermissionProvider permissionProvider = (session, permission) -> false;
+    private volatile BackendServerResolver backendServerResolver =
+            address -> address == null ? null : address.toString();
 
     private CommandAPI(CommandRegistry commands, SessionManager sessions) {
         this.commands = Objects.requireNonNull(commands, "commands");
@@ -63,6 +66,20 @@ public final class CommandAPI {
      */
     public void setPermissionProvider(PermissionProvider permissionProvider) {
         this.permissionProvider = Objects.requireNonNull(permissionProvider, "permissionProvider");
+    }
+
+    /**
+     * Installs a resolver that maps ViaProxy backend socket addresses to
+     * logical names such as "lobby" or "survival". By default the socket
+     * address string is stored.
+     */
+    public void setBackendServerResolver(BackendServerResolver resolver) {
+        this.backendServerResolver = Objects.requireNonNull(resolver, "resolver");
+    }
+
+    /** Resolves the current backend address to the identifier stored in player sessions. */
+    public String resolveBackendServer(SocketAddress address) {
+        return backendServerResolver.resolve(address);
     }
 
     /** Creates a dispatcher backed by this API's registry and permission resolver. */
