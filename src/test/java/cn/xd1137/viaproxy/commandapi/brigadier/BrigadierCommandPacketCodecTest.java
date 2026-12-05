@@ -32,6 +32,31 @@ class BrigadierCommandPacketCodecTest {
     }
 
     @Test
+    void decodesProtocol774NumericParserIdsAndNonZeroRootIndex() {
+        byte[] payload = java.util.HexFormat.of().parseHex((
+                "07 06 00 06 70 6c 61 79 65 72 05 00 01 01 00 03 73 65 74 "
+              + "06 00 03 75 72 6c 05 00 01 01 02 03 75 72 6c 05 00 "
+              + "05 72 65 73 65 74 05 03 01 03 04 04 73 6b 69 6e 00 01 05 06"
+        ).replace(" ", ""));
+
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 774).orElseThrow();
+
+        assertEquals(7, decoded.nodes().size());
+        assertEquals(BrigadierNode.Kind.ROOT, decoded.root().kind());
+        assertEquals("skin", decoded.nodes().get(6).name());
+        assertEquals("player", decoded.nodes().get(1).name());
+        assertEquals("brigadier:string", decoded.nodes().get(1).parser());
+        assertArrayEquals(new byte[]{0}, decoded.nodes().get(1).parserProperties());
+        assertEquals(java.util.List.of(6), decoded.root().children());
+
+        byte[] reencoded = BrigadierCommandPacketCodec.encode(decoded, 774);
+        BrigadierCommandTree roundTripped = BrigadierCommandPacketCodec.decode(reencoded, 774).orElseThrow();
+        assertEquals(decoded.nodes().size(), roundTripped.nodes().size());
+        assertEquals(decoded.root().children(), roundTripped.root().children());
+        assertEquals("brigadier:string", roundTripped.nodes().get(1).parser());
+    }
+
+    @Test
     void unsupportedParserReturnsEmptyInsteadOfGuessingPropertyLength() {
         byte[] payload = new PayloadWriter()
                 .varInt(2)
@@ -40,7 +65,7 @@ class BrigadierCommandPacketCodecTest {
                 .varInt(0)
                 .bytes();
 
-        assertTrue(BrigadierCommandPacketCodec.decode(payload, 765).isEmpty());
+        assertTrue(BrigadierCommandPacketCodec.decode(payload, 758).isEmpty());
     }
 
     @Test
@@ -53,7 +78,7 @@ class BrigadierCommandPacketCodecTest {
                 .varInt(0)
                 .bytes();
 
-        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 765).orElseThrow();
+        BrigadierCommandTree decoded = BrigadierCommandPacketCodec.decode(payload, 758).orElseThrow();
         assertEquals("minecraft:game_profile", decoded.nodes().get(1).parser());
         assertEquals("minecraft:block_pos", decoded.nodes().get(2).parser());
     }
@@ -113,7 +138,7 @@ class BrigadierCommandPacketCodecTest {
                 .varInt(0)
                 .bytes();
 
-        BrigadierNode argument = BrigadierCommandPacketCodec.decode(payload, 765).orElseThrow().nodes().get(1);
+        BrigadierNode argument = BrigadierCommandPacketCodec.decode(payload, 758).orElseThrow().nodes().get(1);
         assertArrayEquals(new byte[]{3, 1, 0, 0, 0, 10, 0, 0, 0}, argument.parserProperties());
     }
 
