@@ -25,7 +25,7 @@ class BrigadierCommandPacketCodecTest {
         assertEquals(original.root().children(), decoded.root().children());
         assertEquals("music", decoded.nodes().get(1).name());
         assertEquals("track", decoded.nodes().get(2).name());
-        assertEquals("brigadier:string", decoded.nodes().get(1).parser());
+        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
         assertArrayEquals(new byte[]{1}, decoded.nodes().get(2).parserProperties());
         assertTrue(decoded.nodes().get(2).executable());
         assertArrayEquals(encoded, BrigadierCommandPacketCodec.encode(decoded, 765));
@@ -45,7 +45,7 @@ class BrigadierCommandPacketCodecTest {
         assertEquals(BrigadierNode.Kind.ROOT, decoded.root().kind());
         assertEquals("skin", decoded.nodes().get(6).name());
         assertEquals("player", decoded.nodes().get(1).name());
-        assertEquals("brigadier:string", decoded.nodes().get(2).parser());
+        assertEquals("brigadier:string", decoded.nodes().get(1).parser());
         assertArrayEquals(new byte[]{0}, decoded.nodes().get(1).parserProperties());
         assertEquals(java.util.List.of(6), decoded.root().children());
 
