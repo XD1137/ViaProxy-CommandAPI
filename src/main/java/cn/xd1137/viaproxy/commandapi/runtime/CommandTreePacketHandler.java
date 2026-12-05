@@ -49,10 +49,13 @@ final class CommandTreePacketHandler extends PacketHandler {
             var registered = api.commands().commands();
             if (registered.isEmpty()) return true;
 
+            CommandSession playerSession = session();
             var pluginTrees = registered.stream()
+                    .filter(command -> api.hasPermission(playerSession, command.root().permission()))
                     .map(command -> cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandTreeFactory
                             .create(command, protocolVersion))
                     .toList();
+            if (pluginTrees.isEmpty()) return true;
             cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandPacketCodec
                     .merge(unknownPacket.data, pluginTrees, protocolVersion)
                     .ifPresent(merged -> unknownPacket.data = merged);
