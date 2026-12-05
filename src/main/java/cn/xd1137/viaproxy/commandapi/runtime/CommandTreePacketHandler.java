@@ -49,10 +49,13 @@ final class CommandTreePacketHandler extends PacketHandler {
             var registered = api.commands().commands();
             if (registered.isEmpty()) return true;
 
+            CommandSession playerSession = session();
             var pluginTrees = registered.stream()
+                    .filter(command -> api.hasPermission(playerSession, command.root().permission()))
                     .map(command -> cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandTreeFactory
                             .create(command, protocolVersion))
                     .toList();
+            if (pluginTrees.isEmpty()) return true;
             cn.xd1137.viaproxy.commandapi.brigadier.BrigadierCommandPacketCodec
                     .merge(unknownPacket.data, pluginTrees, protocolVersion)
                     .ifPresent(merged -> unknownPacket.data = merged);
@@ -101,12 +104,19 @@ final class CommandTreePacketHandler extends PacketHandler {
             if (session == null) return false;
 
             CommandDispatchResult result = CommandAPI.get().dispatcher().dispatch(session, commandLine);
+            if (result == CommandDispatchResult.UNKNOWN_COMMAND
+                    || result == CommandDispatchResult.INCOMPLETE
+                    || result == CommandDispatchResult.INVALID_ARGUMENT
+                    || result == CommandDispatchResult.NO_EXECUTOR) {
+                // A root may intentionally expose a subcommand for another
+                // packet handler/plugin. Leave unhandled branches in the chain.
+                return false;
+            }
             if (result != CommandDispatchResult.EXECUTED) {
                 System.err.println("[ViaProxy-CommandAPI] Command " + commandLine
                         + " was not executed: " + result);
             }
-            // A registered plugin command must not leak to the backend, even on
-            // permission denial or executor failure.
+            // Consume plugin-owned branches, including permission and execution failures.
             return true;
         } catch (RuntimeException exception) {
             // Malformed packet: leave it untouched for ViaProxy/backend handling.
