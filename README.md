@@ -4,7 +4,7 @@ A shared command API for independent ViaProxy plugins.
 
 **Early development — not ready for production use.**
 
-The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service, player-session storage, and a basic ViaProxy login/disconnect lifecycle bridge. It does **not** yet synchronize commands to Minecraft clients or dispatch client command packets.
+The current implementation provides a transport-independent command model, owner-aware registry, shared runtime service, player-session storage, a basic ViaProxy login/disconnect lifecycle bridge, and a protocol-neutral Brigadier graph merger. It does **not** yet decode or encode command-tree packets, synchronize commands to Minecraft clients, or dispatch client command packets.
 
 ## Design goals
 
@@ -62,6 +62,12 @@ SessionManager sessions = CommandAPI.get().sessions();
 sessions.updateBackendServer(playerUuid, "survival");
 ```
 
+## Brigadier tree merge groundwork
+
+The `brigadier` package contains a protocol-neutral indexed graph model and merger. It preserves the backend tree, appends plugin graph nodes, remaps child and redirect indices, and rejects duplicate root command names rather than replacing backend commands. Argument parser identifiers, opaque parser-property bytes, and suggestion-provider identifiers are retained unchanged.
+
+This is deliberately not a packet adapter. NetMinecraft's packet registry exposes command packet identifiers by protocol, while the current ViaProxy packet model does not provide a typed command-tree packet class. A version-aware codec is still required to parse the actual packet payload, convert it to this graph, merge it, and serialize it back without losing protocol-specific argument properties.
+
 ## Dispatching commands
 
 The transport-independent dispatcher can execute a registered command once a packet adapter has identified the player session:
@@ -90,8 +96,8 @@ gradle clean build
 
 1. **Command model and registry** — implemented.
 2. **Runtime service and session API** — login registration, disconnect cleanup, and listener teardown implemented; backend/server-switch tracking remains.
-3. **Brigadier command-tree merge and synchronization** — not implemented.
+3. **Brigadier command-tree merge** — protocol-neutral graph model and safe index-remapping merger implemented; packet codec and client synchronization are not implemented.
 4. **Transport-independent command dispatch** — implemented; ViaProxy packet integration and client suggestions are not implemented.
-5. **Protocol compatibility and lobby/backend transition tests** — not implemented.
+5. **Protocol compatibility and lobby/backend transition tests** — not implemented; no real packet-level integration tests yet.
 
 This project deliberately does not claim that registered commands are usable in-game until the packet bridge and real ViaProxy integration tests are complete.
