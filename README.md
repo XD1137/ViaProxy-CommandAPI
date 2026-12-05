@@ -63,6 +63,22 @@ sessions.unregister(playerUuid);
 
 The session API is currently an in-memory abstraction. Automatic ViaProxy connect/disconnect and server-switch event wiring is not implemented yet.
 
+## Dispatching commands
+
+The transport-independent dispatcher can execute a registered command once a packet adapter has identified the player session:
+
+```java
+CommandAPI api = CommandAPI.get();
+CommandDispatcher dispatcher = new CommandDispatcher(
+    api.commands(),
+    (session, permission) -> permissionService.hasPermission(session, permission)
+);
+
+CommandDispatchResult result = dispatcher.dispatch(session, "/music play demo");
+```
+
+The dispatcher supports nested literals, WORD/STRING/INTEGER/DECIMAL/GREEDY_STRING arguments, quoted input, permission checks, and executor error isolation. It is not yet connected to ViaProxy's Minecraft packet pipeline; calling it directly from a consumer plugin does not by itself make a command visible to the client.
+
 ## Build
 
 Requires JDK 17.
@@ -76,7 +92,7 @@ gradle clean build
 1. **Command model and registry** — implemented.
 2. **Runtime service and session API** — implemented as an API skeleton; automatic lifecycle integration remains.
 3. **Brigadier command-tree merge and synchronization** — not implemented.
-4. **Command packet dispatch and suggestions** — not implemented.
+4. **Transport-independent command dispatch** — implemented; ViaProxy packet integration and client suggestions are not implemented.
 5. **Protocol compatibility and lobby/backend transition tests** — not implemented.
 
 This project deliberately does not claim that registered commands are usable in-game until the packet bridge and real ViaProxy integration tests are complete.
