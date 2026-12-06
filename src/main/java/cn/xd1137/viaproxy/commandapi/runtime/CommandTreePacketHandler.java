@@ -44,8 +44,11 @@ final class CommandTreePacketHandler extends PacketHandler {
             return true;
         }
 
-        if (this.proxyConnection.getServerVersion() == null) return true;
-        int protocolVersion = this.proxyConnection.getServerVersion().getVersion();
+        // handleP2S runs after ViaProxy's inbound ViaCodec translation.
+        // The packet ID and payload therefore use the client-facing protocol,
+        // not the backend server protocol.
+        if (this.proxyConnection.getClientVersion() == null) return true;
+        int protocolVersion = this.proxyConnection.getClientVersion().getVersion();
         int commandsPacketId = MCPackets.S2C_COMMANDS.getId(protocolVersion);
         if (commandsPacketId < 0 || unknownPacket.packetId != commandsPacketId) return true;
 
