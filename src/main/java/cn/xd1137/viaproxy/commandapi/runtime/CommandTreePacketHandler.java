@@ -212,11 +212,11 @@ final class CommandTreePacketHandler extends PacketHandler {
     private void refreshBackendSession() {
         SocketAddress address = this.proxyConnection.getServerAddress();
         if (address == null || this.proxyConnection.getGameProfile() == null
-                || this.proxyConnection.getGameProfile().getId() == null) {
+                || this.proxyConnection.getGameProfile().id() == null) {
             return;
         }
 
-        UUID playerId = this.proxyConnection.getGameProfile().getId();
+        UUID playerId = this.proxyConnection.getGameProfile().id();
         var api = CommandAPI.get();
         api.sessions().find(playerId).ifPresent(current -> {
             String resolved = api.resolveBackendServer(address);
@@ -228,13 +228,13 @@ final class CommandTreePacketHandler extends PacketHandler {
 
     private CommandSession session() {
         if (this.proxyConnection.getGameProfile() == null
-                || this.proxyConnection.getGameProfile().getId() == null
+                || this.proxyConnection.getGameProfile().id() == null
                 || this.proxyConnection.getClientVersion() == null) {
             return null;
         }
 
-        UUID playerId = this.proxyConnection.getGameProfile().getId();
-        String username = this.proxyConnection.getGameProfile().getName();
+        UUID playerId = this.proxyConnection.getGameProfile().id();
+        String username = this.proxyConnection.getGameProfile().name();
         if (username == null || username.isBlank()) return null;
         return CommandAPI.get().sessions().find(playerId).orElseGet(() ->
                 new CommandSession(
