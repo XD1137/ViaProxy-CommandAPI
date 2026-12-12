@@ -46,13 +46,13 @@ final class ViaProxySessionListener implements AutoCloseable {
     private void onClientLoggedIn(ClientLoggedInEvent event) {
         ProxyConnection connection = event.getProxyConnection();
         if (connection == null || connection.getGameProfile() == null
-                || connection.getGameProfile().getId() == null
+                || connection.getGameProfile().id() == null
                 || connection.getClientVersion() == null) {
             return;
         }
 
-        UUID playerId = connection.getGameProfile().getId();
-        String username = connection.getGameProfile().getName();
+        UUID playerId = connection.getGameProfile().id();
+        String username = connection.getGameProfile().name();
         if (username == null || username.isBlank()) return;
 
         CommandSession session = new CommandSession(
