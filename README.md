@@ -26,7 +26,7 @@ depends:
   - "ViaProxy-CommandAPI"
 ```
 
-ViaProxy 3.4.14 loads dependency plugins before enabling consumers and connects the consumer plugin class loader to its dependency class loader. This allows consumer plugins to access the shared API class and singleton.
+ViaProxy 3.5.0 or newer loads dependency plugins before enabling consumers and connects the consumer plugin class loader to its dependency class loader. This allows consumer plugins to access the shared API class and singleton.
 
 ## Registering a command
 
